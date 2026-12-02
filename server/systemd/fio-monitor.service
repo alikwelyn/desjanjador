@@ -1,0 +1,29 @@
+[Unit]
+# =============================================================================
+# Fio — coletor de métricas leve (sem node_exporter, sem Prometheus)
+# =============================================================================
+# Instalado por `server/provisioning/install-server.sh` em
+# /etc/systemd/system/fio-monitor.service
+#
+# Grava /var/lib/fio/metrics.json a cada minuto (ver fio-monitor.timer) e faz
+# rotação caseira simples (mantém metrics.json + metrics.1.json). Nada de
+# agente externo, nada de porta aberta: quem quiser ler lê o arquivo ou faz
+# `cat` por SSH.
+#
+# Ler as métricas:
+#   cat /var/lib/fio/metrics.json | jq .
+# =============================================================================
+
+Description=Fio monitor (métricas locais em /var/lib/fio/metrics.json)
+Documentation=https://github.com/alikwelyn/desjanjador
+After=fio-wg.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/fio/fio-monitor.sh
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=60
+# O diretório de métricas é criado pelo install-server.sh com 0750.
+ProtectSystem=full
+ReadWritePaths=/var/lib/fio

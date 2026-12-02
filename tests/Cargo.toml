@@ -30,3 +30,6 @@ path = "recovery/main.rs"
 [[test]]
 name = "security"
 path = "security/main.rs"
+
+[lints]
+workspace = true

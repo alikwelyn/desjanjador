@@ -104,18 +104,29 @@ jobs:
             -Zip "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
             -Out "dist/manifest.json" `
             -NotesOut "dist/RELEASE_NOTES.md"
-      - name: Criar release
+      - name: Criar ou atualizar release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "v${{ needs.build.outputs.version }}"
-          gh release create $tag `
-            "dist/Fio-Setup-x64.exe" `
-            "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
-            "dist/manifest.json" `
-            --title "Fio ${{ needs.build.outputs.version }}" `
-            --notes-file dist/RELEASE_NOTES.md
+          gh release view $tag --json tagName *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          if ($exists) {
+            Write-Host "Release $tag já existe: atualizando assets (idempotente)."
+            gh release upload $tag `
+              "dist/Fio-Setup-x64.exe" `
+              "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+              "dist/manifest.json" `
+              --clobber
+          } else {
+            gh release create $tag `
+              "dist/Fio-Setup-x64.exe" `
+              "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+              "dist/manifest.json" `
+              --title "Fio ${{ needs.build.outputs.version }}" `
+              --notes-file dist/RELEASE_NOTES.md
+          }
       - name: Publicar manifesto no main (base do auto-update)
         shell: pwsh
         run: |

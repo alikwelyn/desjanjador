@@ -1,0 +1,26 @@
+[Unit]
+# =============================================================================
+# Fio — timer do diagnóstico periódico
+# =============================================================================
+# Instalado por `server/provisioning/install-server.sh` em
+# /etc/systemd/system/fio-health.timer e habilitado com:
+#   systemctl enable --now fio-health.timer
+#
+# Roda a cada 5 minutos (e 2 minutos depois do boot, para o túnel já estar de
+# pé). `Persistent=true` faz o systemd rodar uma vez se a máquina estava
+# desligada na hora marcada.
+# =============================================================================
+
+Description=Fio health check a cada 5 minutos
+Documentation=https://github.com/alikwelyn/desjanjador
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Persistent=true
+# Uma execução por vez.
+Unit=fio-health.service
+
+[Install]
+WantedBy=timers.target

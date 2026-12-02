@@ -1,0 +1,54 @@
+[package]
+name = "fio-server-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Fio — provisionamento de peers, revogação e diagnóstico do bare metal"
+
+[[bin]]
+name = "fio-server"
+path = "src/main.rs"
+
+[lib]
+name = "fio_server_cli"
+path = "src/lib.rs"
+
+[dependencies]
+fio-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+clap = { workspace = true }
+sha2 = { workspace = true }
+semver = { workspace = true }
+
+# --- Dependências pequenas adicionadas para esta CLI (justificativa) --------
+#
+# `x25519-dalek`: geração real do par Curve25519 (o mesmo primitivo usado pelo
+#   WireGuard) e derivação da chave pública. Alternativa seria chamar o binário
+#   `wg genkey`, mas isso não existe no Windows (onde os testes rodam) e é uma
+#   dependência externa frágil em produção. A crate é pura Rust, auditada e
+#   pequena (traz `curve25519-dalek`).
+# `getrandom`: 32 bytes de entropia do SO (`getrandom(2)`/`BCryptGenRandom`).
+#   Usado em vez de `rand` completo para reduzir superfície: só precisamos de
+#   um preenchimento criptográfico de buffer.
+# `zeroize`: apaga chaves privadas da memória após o uso (mesma crate do
+#   `fio-core`, já no workspace).
+# `clap_complete`: `fio-server completions` (geração de scripts de shell).
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+getrandom = "0.2"
+zeroize = { workspace = true }
+clap_complete = "4"
+
+[dev-dependencies]
+# Nenhuma: os testes criam os próprios diretórios temporários (ver
+# `tests/common/mod.rs`) para não depender de crates de teste.
+
+[lints]
+workspace = true

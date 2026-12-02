@@ -120,13 +120,14 @@ impl Manifest {
                     asset.name
                 )));
             }
-            if asset.kind == AssetKind::Installer || asset.kind == AssetKind::Portable {
-                if asset.sha256.len() != 64 && !asset.sha256.is_empty() {
-                    return Err(FioError::Config(format!(
-                        "asset {} com sha256 inválido (esperados 64 hex)",
-                        asset.name
-                    )));
-                }
+            if (asset.kind == AssetKind::Installer || asset.kind == AssetKind::Portable)
+                && !asset.sha256.is_empty()
+                && asset.sha256.len() != 64
+            {
+                return Err(FioError::Config(format!(
+                    "asset {} com sha256 inválido (esperados 64 hex)",
+                    asset.name
+                )));
             }
         }
         Ok(())

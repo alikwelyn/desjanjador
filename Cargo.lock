@@ -204,7 +204,6 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "fio-core",
- "fio-security",
  "fio-telemetry",
  "fio-update",
  "serde",
@@ -225,7 +224,6 @@ dependencies = [
  "serde_json",
  "thiserror",
  "toml",
- "tracing",
  "zeroize",
 ]
 
@@ -242,6 +240,7 @@ name = "fio-network"
 version = "0.1.0"
 dependencies = [
  "fio-core",
+ "fio-security",
  "serde",
  "serde_json",
  "sha2",
@@ -344,7 +343,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror",
- "tracing",
 ]
 
 [[package]]

@@ -56,7 +56,7 @@ fn is_base64_char(c: char) -> bool {
 fn redact_kv(token: &str) -> Option<String> {
     let (key, value) = token.split_once('=')?;
     let k = key
-        .trim_start_matches(|c: char| c == '-' || c == '"' || c == '\'')
+        .trim_start_matches(['-', '"', '\''])
         .to_ascii_lowercase();
     const SENSITIVE: &[&str] = &[
         "privatekey",

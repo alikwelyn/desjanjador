@@ -56,3 +56,13 @@ inherits = "release"
 strip = "debuginfo"
 panic = "unwind"
 debug = 1
+
+[workspace.lints.clippy]
+# Estilo: permitidos conscientemente no projeto (não afetam correção).
+field_reassign_with_default = "allow"
+too_many_arguments = "allow"
+large_enum_variant = "allow"
+type_complexity = "allow"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

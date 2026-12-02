@@ -16,3 +16,6 @@ windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Networking_WinHttp",
 ] }
+
+[lints]
+workspace = true

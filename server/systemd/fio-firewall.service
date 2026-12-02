@@ -1,0 +1,37 @@
+[Unit]
+# =============================================================================
+# Fio — aplica o firewall (nftables) do servidor no boot e sob demanda
+# =============================================================================
+# Instalado por `server/provisioning/install-server.sh` em
+# /etc/systemd/system/fio-firewall.service
+#
+# O ruleset é gerado por `fio-server render` a partir do template
+# server/firewall/nftables.conf.tpl e mora em /etc/fio/nftables.conf.
+#
+# Esta unit só mexe na tabela `inet fio` (o ruleset NÃO faz `flush ruleset`),
+# então regras de Docker/fail2ban/etc. continuam intactas.
+#
+# Recarregar depois de mudar peers:
+#   fio-server render --dir /etc/fio
+#   systemctl restart fio-firewall.service
+# =============================================================================
+
+Description=Fio firewall (nftables, tabela inet fio)
+Documentation=https://github.com/alikwelyn/desjanjador
+# O nftables precisa do módulo do kernel; se o arquivo não existe, nada a fazer.
+ConditionPathExists=/etc/fio/nftables.conf
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# `nft -f` é idempotente: o ruleset declara a tabela, apaga e recria.
+ExecStart=/usr/sbin/nft -f /etc/fio/nftables.conf
+# No stop, removemos apenas a nossa tabela (nunca `flush ruleset`).
+ExecStop=/usr/sbin/nft delete table inet fio
+ExecReload=/usr/sbin/nft -f /etc/fio/nftables.conf
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -69,7 +69,7 @@ fn manifesto_de_rede_tem_os_campos_que_o_app_le() {
     for campo in ["schema", "version", "min_supported", "channel", "assets"] {
         assert!(valor.get(campo).is_some(), "campo {campo} ausente no manifesto");
     }
-    assert!(valor["assets"].as_array().unwrap().len() >= 1);
+    assert!(!valor["assets"].as_array().unwrap().is_empty());
 
     // O manifesto de release é gerado pelo pipeline; aceitamos placeholder de hash
     // apenas no arquivo do repositório, nunca num manifesto publicado.

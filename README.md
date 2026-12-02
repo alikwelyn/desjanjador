@@ -9,6 +9,19 @@
 
 ---
 
+## Interface
+
+Tela única, sem abas e sem animação contínua. Renders gerados pelo próprio binário
+(`Fio.exe --render-preview`), não são mockups:
+
+| Desconectado | Conectado | Atualização obrigatória |
+| --- | --- | --- |
+| ![Desconectado](docs/screenshots/ui-disconnected.png) | ![Conectado](docs/screenshots/ui-connected.png) | ![Atualização obrigatória](docs/screenshots/ui-update.png) |
+
+| Diagnóstico | Ícones da bandeja |
+| --- | --- |
+| ![Diagnóstico](docs/screenshots/ui-diagnostics.png) | ![Bandeja](docs/screenshots/tray-icons.png) |
+
 ## O que é
 
 | Camada | O que faz |

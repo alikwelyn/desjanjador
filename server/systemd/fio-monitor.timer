@@ -1,0 +1,23 @@
+[Unit]
+# =============================================================================
+# Fio — timer do coletor de métricas
+# =============================================================================
+# Instalado por `server/provisioning/install-server.sh` em
+# /etc/systemd/system/fio-monitor.timer e habilitado com:
+#   systemctl enable --now fio-monitor.timer
+#
+# A cada 1 minuto grava /var/lib/fio/metrics.json. É barato (lê /proc, chama
+# `wg show` e `nft list counters`), não abre porta e não envia nada para fora.
+# =============================================================================
+
+Description=Fio monitor a cada 1 minuto
+Documentation=https://github.com/alikwelyn/desjanjador
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Unit=fio-monitor.service
+
+[Install]
+WantedBy=timers.target

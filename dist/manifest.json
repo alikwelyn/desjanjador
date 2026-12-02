@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "product": "fio",
+  "version": "0.1.0",
+  "min_supported": "0.1.0",
+  "channel": "stable",
+  "released_at": "2026-12-03T00:00:00Z",
+  "notes": "Fio Core PoC v0.1.0 — transporte WireGuard (motor real + mock), máquina de estados, serviço Windows, IPC autenticado, atualização obrigatória, instalador autocontido e infraestrutura de servidor. Nenhuma garantia de disponibilidade de funcionalidades restritas de terceiros: é um utilitário de rede para conexões autorizadas no servidor do dono do projeto.",
+  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.1.0",
+  "mandatory": false,
+  "assets": [
+    {
+      "name": "Fio-Setup-x64.exe",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/Fio-Setup-x64.exe",
+      "sha256": "PREENCHIDO_PELO_PIPELINE_DE_RELEASE",
+      "size": 0,
+      "kind": "installer"
+    },
+    {
+      "name": "fio-0.1.0-x64.zip",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/fio-0.1.0-x64.zip",
+      "sha256": "PREENCHIDO_PELO_PIPELINE_DE_RELEASE",
+      "size": 0,
+      "kind": "portable"
+    }
+  ]
+}

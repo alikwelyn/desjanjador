@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  fmt:
+    name: Formatação
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy (x64 MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: Testes (x64 MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --locked -- --nocapture
+      - name: Selftest do serviço (motor mock, sem admin)
+        shell: pwsh
+        run: |
+          $env:FIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "fio-selftest"
+          New-Item -ItemType Directory -Force -Path $env:FIO_DATA_DIR | Out-Null
+          $exe = "target\debug\FioService.exe"
+          if (-not (Test-Path $exe)) { throw "FioService.exe não foi construído" }
+          & $exe --selftest --engine mock --dry-run
+          if ($LASTEXITCODE -ne 0) { throw "selftest falhou ($LASTEXITCODE)" }
+
+  build:
+    name: Build release
+    runs-on: windows-latest
+    needs: [clippy, test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build --release --workspace --locked
+      - name: Tamanho dos binários
+        shell: pwsh
+        run: |
+          Get-ChildItem target\release\*.exe | ForEach-Object {
+            "{0} => {1:N2} MB" -f $_.Name, ($_.Length / 1MB)
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fio-binaries
+          path: |
+            target/release/Fio.exe
+            target/release/FioService.exe
+            target/release/fio-server.exe
+          if-no-files-found: error

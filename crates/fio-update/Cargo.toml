@@ -1,0 +1,19 @@
+[package]
+name = "fio-update"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Fio — manifesto de versão, download verificado e bloqueio de uso até atualizar"
+
+[dependencies]
+fio-core = { workspace = true }
+fio-http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+sha2 = { workspace = true }
+semver = { workspace = true }

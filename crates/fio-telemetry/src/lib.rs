@@ -1,0 +1,35 @@
+//! # fio-telemetry
+//!
+//! Relatório de diagnóstico do Fio e envio para o **webhook do próprio dono do
+//! projeto** (nada de terceiros, nada de analytics de plataforma).
+//!
+//! Princípios:
+//! * **Nada de segredo**: chaves, tokens e URLs de webhook passam por
+//!   [`fio_core::sanitize`] antes de qualquer serialização.
+//! * **Opt-out explícito**: `TelemetryConfig::enabled = false` desliga tudo;
+//!   o envio automático só acontece em falha/atualização e o relatório manual
+//!   é acionado pelo usuário (`Fio.exe --report`).
+//! * **Fila em disco**: sem rede, o relatório fica em
+//!   `%LOCALAPPDATA%\Fio\telemetry-queue.jsonl` e é enviado depois.
+//!
+//! O limite do Discord (6000 caracteres por mensagem) é respeitado por
+//! [`report::Report::to_discord`], que corta campos em vez de falhar.
+
+#![deny(unsafe_op_in_unsafe_fn)]
+
+pub mod platform;
+pub mod report;
+pub mod sender;
+
+pub use platform::PlatformFacts;
+pub use report::{DiscordMessage, Report, ReportKind};
+pub use sender::Reporter;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn endpoint_padrao_e_webhook_do_projeto() {
+        let ep = fio_core::config::default_report_endpoint();
+        assert!(ep.starts_with("https://discord.com/api/webhooks/"));
+    }
+}

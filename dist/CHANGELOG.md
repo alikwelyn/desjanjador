@@ -1,0 +1,45 @@
+# Changelog — Fio
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
+
+## [0.1.0] — 2026-12-03
+
+### Adicionado
+
+- **fio-core**: configuração TOML (schema versionado), importação de perfil WireGuard
+  (`[Interface]`/`[Peer]`), máquina de estados explícita com snapshot de reconciliação,
+  protocolo IPC JSON-por-linha, sanitização de segredos e log de auditoria rotativo.
+- **fio-security**: DPAPI (escopo máquina/usuário), cofre de segredos com escrita atômica,
+  ACL de Named Pipe sem exposição de rede, identidade do dono (SID), SHA-256 de binários
+  e endurecimento de permissões.
+- **fio-network**: abstração `TunnelEngine` com motor WireGuard real (embeddable DLL service,
+  carregamento por caminho + verificação de hash) e motor Mock determinístico;
+  camada de política de rotas independente do transporte; snapshot/rollback de rotas;
+  diagnóstico com RTT p50/p95/p99, jitter e perda.
+- **fio-service**: serviço Windows (SCM), IPC autenticado por SID, ciclo de vida com
+  rollback garantido, watchdog de saúde, reconexão com backoff e auditoria.
+- **fio-app**: interface nativa Win32, janela única, ícone de bandeja com estados,
+  banner de atualização obrigatória e bloqueio de conexão.
+- **fio-http**: cliente HTTP mínimo sobre WinHTTP/Schannel (sem TLS próprio).
+- **fio-update**: manifesto de versão, decisão de atualização obrigatória, download
+  verificado por SHA-256, cache offline.
+- **fio-telemetry**: relatório de diagnóstico sanitizado para o webhook do dono do projeto,
+  com fila local e limites do Discord.
+- **fio-server-cli** + `server/`: provisionamento de peers, render de `wg0.conf`/nftables,
+  units systemd, script de instalação Debian/Ubuntu.
+- **installer/**: script Inno Setup do instalador único autocontido.
+- **.github/workflows**: CI, segurança (audit/deny), release e benchmark.
+
+### Segurança
+
+- Chaves privadas nunca são escritas em TOML, log ou relatório.
+- Nenhuma telemetria para terceiros: apenas webhook do próprio projeto, com opt-out.
+- Nenhuma modificação em clientes de terceiros; nenhuma criptografia própria.
+
+### Limitações conhecidas
+
+- Roteamento **por aplicativo** depende da camada WFP: nesta versão o PoC entrega split
+  tunneling **por destino** e a interface `PolicyEngine` preparada para WFP (pesquisa).
+- Sem `wireguard.dll` oficial no diretório de instalação, o motor real fica indisponível
+  e o app só opera em modo simulado (`--dry-run`).
+- Latência depende da rota física até o bare metal; não há promessa de latência baixa.

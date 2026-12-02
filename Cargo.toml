@@ -1,0 +1,58 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/fio-core",
+    "crates/fio-http",
+    "crates/fio-security",
+    "crates/fio-network",
+    "crates/fio-update",
+    "crates/fio-telemetry",
+    "crates/fio-service",
+    "crates/fio-app",
+    "crates/fio-server-cli",
+    "tests",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+authors = ["Fio Project"]
+repository = "https://github.com/alikwelyn/desjanjador"
+
+[workspace.dependencies]
+fio-core = { path = "crates/fio-core" }
+fio-http = { path = "crates/fio-http" }
+fio-security = { path = "crates/fio-security" }
+fio-network = { path = "crates/fio-network" }
+fio-update = { path = "crates/fio-update" }
+fio-telemetry = { path = "crates/fio-telemetry" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
+zeroize = { version = "1", features = ["derive"] }
+clap = { version = "4", features = ["derive"] }
+sha2 = "0.10"
+semver = "1"
+windows-sys = "0.61"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+debug = false
+incremental = false
+
+# Perfil usado pelos benchmarks: mantém símbolos para o WPA/PresentMon.
+[profile.bench-lto]
+inherits = "release"
+strip = "debuginfo"
+panic = "unwind"
+debug = 1

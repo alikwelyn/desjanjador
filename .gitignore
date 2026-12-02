@@ -1,0 +1,37 @@
+/target
+**/*.rs.bk
+*.pdb
+*.ilk
+
+# Artefatos de build/distribuição (o instalador vai para o GitHub Release)
+/dist/*
+!/dist/manifest.json
+!/dist/CHANGELOG.md
+/installer/third-party/*
+!/installer/third-party/README.md
+/installer/Output/
+*.exe
+*.msi
+*.zip
+
+# Segredos locais — NUNCA versionar
+/secrets/
+*.key
+*.secret
+*.conf.local
+.env
+.env.*
+
+# Perfis importados em testes manuais
+/tmp/
+/.fio-test/
+
+# Toolchain local (stubs de link do mingw) e alvos de build paralelos
+/.toolchain/
+/.target-*/
+/artifacts/
+
+# Relatórios gerados (screenshots, benchmarks)
+/reports/*.bmp
+/reports/*.png
+/reports/*.json

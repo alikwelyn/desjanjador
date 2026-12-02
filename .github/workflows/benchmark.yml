@@ -1,0 +1,52 @@
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Número de execuções por medição"
+        required: false
+        default: "5"
+  schedule:
+    - cron: "0 7 1 * *" # mensal, dia 1 às 07:00 UTC
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  benchmark:
+    name: Medições de recursos e latência local
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --workspace --locked
+      - name: Medições
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          $env:FIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "fio-bench"
+          New-Item -ItemType Directory -Force -Path $env:FIO_DATA_DIR | Out-Null
+          ./scripts/bench.ps1 -Runs ${{ github.event.inputs.runs }} -Out reports/bench-windows.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-report
+          path: reports/bench-windows.json
+          if-no-files-found: error
+      - name: Resumo
+        shell: pwsh
+        run: |
+          $r = Get-Content reports/bench-windows.json -Raw | ConvertFrom-Json
+          "### Benchmark Fio" >> $env:GITHUB_STEP_SUMMARY
+          "| Métrica | Valor | Meta |" >> $env:GITHUB_STEP_SUMMARY
+          "| --- | --- | --- |" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($m in $r.metrics) {
+            "| $($m.name) | $($m.value) $($m.unit) | $($m.target) |" >> $env:GITHUB_STEP_SUMMARY
+          }

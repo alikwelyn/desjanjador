@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag a publicar (ex.: v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build e empacotamento
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"
+          if (-not $tag) { $tag = "${{ github.ref_name }}" }
+          $version = $tag.TrimStart("v")
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "APP_VERSION=$version" >> $env:GITHUB_ENV
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Testes antes de publicar
+        run: cargo test --workspace --locked
+      - name: Build release
+        run: cargo build --release --workspace --locked
+      - name: Empacotar
+        shell: pwsh
+        run: ./scripts/package-dist.ps1 -Version $env:APP_VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-package
+          path: |
+            dist/fio-${{ steps.version.outputs.version }}-x64.zip
+            dist/stage/**
+          if-no-files-found: error
+
+  installer:
+    name: Instalador (Inno Setup)
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-package
+          path: dist
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Compilar instalador
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe não encontrado" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & $iscc "/DMyAppVersion=${{ needs.build.outputs.version }}" "/DSourceDir=dist\stage" "installer\setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falhou ($LASTEXITCODE)" }
+          Get-ChildItem dist\*.exe | ForEach-Object { "{0} => {1:N2} MB" -f $_.Name, ($_.Length / 1MB) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-installer
+          path: dist/Fio-Setup-x64.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publicar release e manifesto
+    runs-on: windows-latest
+    needs: [build, installer]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-installer
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-package
+          path: dist
+      - name: Gerar manifesto e notas
+        shell: pwsh
+        run: |
+          ./scripts/make-manifest.ps1 `
+            -Version "${{ needs.build.outputs.version }}" `
+            -Installer "dist/Fio-Setup-x64.exe" `
+            -Zip "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+            -Out "dist/manifest.json" `
+            -NotesOut "dist/RELEASE_NOTES.md"
+      - name: Criar release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v${{ needs.build.outputs.version }}"
+          gh release create $tag `
+            "dist/Fio-Setup-x64.exe" `
+            "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+            "dist/manifest.json" `
+            --title "Fio ${{ needs.build.outputs.version }}" `
+            --notes-file dist/RELEASE_NOTES.md
+      - name: Publicar manifesto no main (base do auto-update)
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/manifest.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(release): manifesto de atualização v${{ needs.build.outputs.version }}"
+            git push origin HEAD:main
+          } else {
+            Write-Host "Manifesto já atualizado."
+          }

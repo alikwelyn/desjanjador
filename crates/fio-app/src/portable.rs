@@ -23,9 +23,6 @@ use windows_sys::Win32::Security::{
 };
 use windows_sys::Win32::Storage::FileSystem::{CreateDirectoryW, FILE_ATTRIBUTE_REPARSE_POINT};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
-use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
-use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
-use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::System::Threading::{
     GetExitCodeProcess, WaitForSingleObject, CREATE_NO_WINDOW,
@@ -35,7 +32,7 @@ use windows_sys::Win32::UI::Shell::{
     SHELLEXECUTEINFOW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MessageBoxW, IDCANCEL, MB_ICONINFORMATION, MB_OK, MB_OKCANCEL, SW_HIDE,
+    MessageBoxW, MB_ICONINFORMATION, MB_OK, SW_HIDE,
 };
 
 use crate::ipc::PipeClient;
@@ -108,63 +105,14 @@ pub fn activate_stdin() -> Result<(), String> {
     activate(code)
 }
 
-pub fn clipboard_credential(owner: HWND) -> Result<Option<String>, String> {
-    // SAFETY: strings NUL-terminated e HWND fornecido pela janela ou nulo.
-    let answer = unsafe {
-        MessageBoxW(owner,
-            wide("Copie o código de ativação fornecido pelo administrador e clique em OK. O código é uma credencial pessoal.").as_ptr(),
-            wide("Ativar desjanjador").as_ptr(), MB_OKCANCEL | MB_ICONINFORMATION)
-    };
-    if answer == IDCANCEL || answer == 0 {
-        return Ok(None);
-    }
-
-    // SAFETY: a área de transferência fica aberta durante todo o acesso. O
-    // tamanho do bloco limita a leitura e o aplicativo não toma posse do handle.
-    let code = unsafe {
-        if OpenClipboard(owner) == 0 {
-            return Err("Área de transferência ocupada. Tente novamente.".into());
-        }
-        let handle = GetClipboardData(u32::from(CF_UNICODETEXT));
-        let result = if handle.is_null() || GlobalSize(handle) > 16_384 {
-            Err("Copie um código de ativação válido e tente novamente.".into())
-        } else {
-            let len = GlobalSize(handle) / 2;
-            let ptr = GlobalLock(handle);
-            if ptr.is_null() {
-                Err("Não foi possível ler a área de transferência.".into())
-            } else {
-                let units = std::slice::from_raw_parts(ptr.cast::<u16>(), len);
-                let end = units.iter().position(|&ch| ch == 0).unwrap_or(len);
-                let text =
-                    String::from_utf16(&units[..end]).map_err(|_| "Código inválido.".to_string());
-                GlobalUnlock(handle);
-                text
-            }
-        };
-        CloseClipboard();
-        result?
-    };
-    fio_core::activation::invite_code(&code).map_err(|e| e.to_string())?;
-    Ok(Some(code))
-}
-
-pub fn first_run(initial: &StatusReport) -> Result<(), String> {
-    let activated = initial
-        .profile_id
-        .as_deref()
-        .and_then(|id| id.strip_prefix("pc-"))
-        .is_some_and(|slot| slot.len() == 2 && matches!(slot.parse::<u8>(), Ok(1..=10)));
-    if !activated {
-        if let Some(code) = clipboard_credential(null_mut())? {
-            activate(code)?;
-            notify(
-                null_mut(),
-                "Perfil ativado. Clique em Conectar para iniciar o túnel.",
-            );
-        }
-    }
-    Ok(())
+pub fn needs_activation(status: &StatusReport) -> bool {
+    embedded()
+        && status.service_running
+        && !status
+            .profile_id
+            .as_deref()
+            .and_then(|id| id.strip_prefix("pc-"))
+            .is_some_and(|slot| slot.len() == 2 && matches!(slot.parse::<u8>(), Ok(1..=10)))
 }
 
 fn known_program_files() -> io::Result<PathBuf> {
@@ -348,7 +296,7 @@ fn prepare_components(service: &[u8], dll: &[u8], owner: &str) -> io::Result<()>
         ));
     }
     let base = known_program_files()?.join("desjanjador-portable");
-    let dir = base.join(env!("CARGO_PKG_VERSION"));
+    let dir = base.join(fio_core::version::VERSION);
     let service_path = dir.join("desjanjador-service.exe");
     if !registered.success() {
         protected_dir(&base)?;
@@ -567,7 +515,7 @@ pub fn ensure_service() -> Result<Box<StatusReport>, String> {
 }
 
 fn compatible(status: Box<StatusReport>) -> Result<Box<StatusReport>, String> {
-    if status.build.version != env!("CARGO_PKG_VERSION") || status.dry_run {
+    if status.build.version != fio_core::version::VERSION || status.dry_run {
         return Err("Há outra versão do serviço em execução. Desinstale a versão anterior antes de abrir o portátil.".into());
     }
     Ok(status)

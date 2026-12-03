@@ -16,6 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
+mod activation_dialog;
 mod ipc;
 mod layout;
 mod paint;
@@ -166,16 +167,9 @@ fn main() -> ExitCode {
     }
 
     if portable::embedded() {
-        match portable::ensure_service() {
-            Ok(status) => {
-                if let Err(message) = portable::first_run(&status) {
-                    portable::notify(std::ptr::null_mut(), &message);
-                }
-            }
-            Err(message) => {
-                portable::notify(std::ptr::null_mut(), &message);
-                return ExitCode::FAILURE;
-            }
+        if let Err(message) = portable::ensure_service() {
+            portable::notify(std::ptr::null_mut(), &message);
+            return ExitCode::FAILURE;
         }
     }
     let code = window::run(cli.debug_ipc, false);

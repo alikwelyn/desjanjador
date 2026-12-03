@@ -533,7 +533,7 @@ pub fn build(input: &ViewInput<'_>) -> View {
         checks: Vec::new(),
         primary: primary_button(gate, status.state),
         secondary: None,
-        footer: footer_text(&fio_core::version::short_version()),
+        footer: footer_text(env!("CARGO_PKG_VERSION")),
         dry_run: status.dry_run,
         banner,
         notice: input.notice.map(str::to_string),
@@ -776,13 +776,10 @@ mod tests {
         let view = view_for(&status, &gate);
         assert!(view.banner.is_none());
         assert!(!view.dry_run);
-        assert_eq!(
-            view.footer,
-            footer_text(&fio_core::version::short_version())
-        );
+        assert_eq!(view.footer, footer_text(env!("CARGO_PKG_VERSION")));
         assert!(view
             .footer
-            .starts_with(&format!("v{}", fio_core::version::VERSION)));
+            .starts_with(&format!("v{}", env!("CARGO_PKG_VERSION"))));
     }
 
     #[test]

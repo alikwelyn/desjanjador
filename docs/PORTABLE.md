@@ -1,6 +1,6 @@
 # desjanjador portátil
 
-Baixe `desjanjador.exe` e abra o arquivo. Na primeira execução, autorize o Windows a preparar o serviço e o WireGuardNT. Copie o código individual, confirme a ativação e clique em **Conectar**. Se fechar a ativação antes de concluir, use **Ativar com código…** no menu da bandeja.
+Baixe `desjanjador.exe` e abra o arquivo. Na primeira execução, autorize o Windows a preparar o serviço e o WireGuardNT. Quando aparecer **Ativar desjanjador**, cole a linha inteira que começa com `DJ2-` no campo e clique em **Ativar**. Depois clique em **Conectar**. Se fechar a caixa, abra-a novamente pelo botão **Inserir código** na janela principal.
 
 O download contém a interface, o serviço, a DLL oficial e as respectivas licenças. O Windows extrai os componentes em `Program Files\desjanjador-portable` e registra o serviço para recuperar a rede em caso de falha. O driver é ativado na primeira conexão. A ativação usa a versão de cURL incluída nas instalações atualizadas do Windows, com suporte a CA personalizada.
 

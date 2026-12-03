@@ -42,6 +42,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use fio_core::ipc::{DiagnosticsReport, IpcResult, Request, Response, StatusReport};
 use fio_core::state::ConnectionState;
 
+use crate::activation_dialog;
 use crate::ipc::{self, IpcEvent, IpcSender};
 use crate::layout::{compute, Body, HitArea, Layout};
 use crate::paint::{draw, Canvas, PaintState};
@@ -90,6 +91,7 @@ fn wide(text: &str) -> Vec<u16> {
 pub enum UiEvent {
     Ipc(IpcEvent),
     Update(UpdateEvent),
+    Activate(activation_dialog::Invite),
     /// Texto pronto para a faixa de avisos.
     Notice(String),
 }
@@ -131,7 +133,7 @@ impl EventBus {
         }
     }
 
-    fn drain(&self) -> Vec<UiEvent> {
+    pub(crate) fn drain(&self) -> Vec<UiEvent> {
         match self.queue.lock() {
             Ok(mut queue) => std::mem::take(&mut *queue),
             Err(poisoned) => poisoned.into_inner().drain(..).collect(),
@@ -184,6 +186,8 @@ pub struct App {
     window_icons: Vec<HICON>,
     timer_active: bool,
     status_pending: bool,
+    activation_prompted: bool,
+    activation_pending: bool,
     last_check_attempt: Option<Instant>,
     quitting: bool,
 }
@@ -240,6 +244,8 @@ impl App {
             window_icons,
             timer_active: false,
             status_pending: false,
+            activation_prompted: false,
+            activation_pending: false,
             last_check_attempt: None,
             quitting: false,
         });
@@ -350,14 +356,25 @@ impl App {
 
     fn view(&self) -> View {
         let notice = self.current_notice();
-        build(&ViewInput {
+        let mut view = build(&ViewInput {
             status: &self.status,
             gate: &self.gate,
             body: self.body,
             diagnostics: self.diagnostics.as_ref(),
             diagnostics_error: self.diagnostics_error.as_deref(),
             notice: notice.as_deref(),
-        })
+        });
+        if view.primary.action == Action::Connect && crate::portable::needs_activation(&self.status)
+        {
+            view.primary.label = if self.activation_pending {
+                "Ativando…"
+            } else {
+                "Inserir código"
+            }
+            .into();
+            view.primary.enabled = !self.activation_pending;
+        }
+        view
     }
 
     fn layout_for(&self, view: &View) -> Layout {
@@ -408,6 +425,9 @@ impl App {
     fn handle_ipc_event(&mut self, event: IpcEvent) -> bool {
         match event {
             IpcEvent::Response { request, envelope } => {
+                if matches!(request, Request::ActivateProfile { .. }) {
+                    self.activation_pending = false;
+                }
                 if matches!(request, Request::Status) {
                     self.status_pending = false;
                 }
@@ -432,6 +452,9 @@ impl App {
                 }
             }
             IpcEvent::Failed { request, error } => {
+                if matches!(request, Request::ActivateProfile { .. }) {
+                    self.activation_pending = false;
+                }
                 if matches!(request, Request::Status) {
                     self.status_pending = false;
                 }
@@ -455,6 +478,13 @@ impl App {
                 self.status = *report;
                 self.service_error = None;
                 self.gate.apply_service_status(&self.status.update);
+                if !self.activation_prompted
+                    && self.status.state.can_connect()
+                    && !self.gate.blocking
+                    && crate::portable::needs_activation(&self.status)
+                {
+                    self.open_activation();
+                }
                 self.sync_tray();
                 true
             }
@@ -583,6 +613,10 @@ impl App {
                     self.show_notice("Atualize o desjanjador antes de conectar.");
                     return;
                 }
+                if crate::portable::needs_activation(&self.status) {
+                    self.open_activation();
+                    return;
+                }
                 self.send(Request::Connect { profile_id: None });
                 self.status.state = ConnectionState::Preparing;
                 self.invalidate();
@@ -599,6 +633,15 @@ impl App {
                 self.invalidate();
             }
             Action::None => {}
+        }
+    }
+
+    fn open_activation(&mut self) {
+        self.activation_prompted = true;
+        if !self.activation_pending {
+            if let Err(message) = activation_dialog::open(self.hwnd, Arc::clone(&self.bus)) {
+                self.show_notice(message);
+            }
         }
     }
 
@@ -807,11 +850,7 @@ impl App {
             }
             MenuCommand::ActivateProfile => {
                 self.show_window();
-                match crate::portable::clipboard_credential(self.hwnd) {
-                    Ok(Some(code)) => self.send(Request::ActivateProfile { code }),
-                    Ok(None) => {}
-                    Err(message) => self.show_notice(&message),
-                }
+                self.open_activation();
             }
             MenuCommand::Quit => self.quit(),
         }
@@ -1244,6 +1283,12 @@ unsafe extern "system" fn wndproc(
                 changed |= match event {
                     UiEvent::Ipc(event) => app.handle_ipc_event(event),
                     UiEvent::Update(event) => app.handle_update_event(event),
+                    UiEvent::Activate(code) => {
+                        app.activation_pending = true;
+                        app.send(Request::ActivateProfile { code: code.0 });
+                        app.show_notice("Ativando este computador…");
+                        true
+                    }
                     UiEvent::Notice(text) => {
                         app.show_notice(&text);
                         true
@@ -1393,9 +1438,11 @@ pub fn run(debug_ipc: bool, bench: bool) -> i32 {
         if result <= 0 {
             break;
         }
-        unsafe {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
+        if !activation_dialog::process_message(&message) {
+            unsafe {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
         }
     }
     reclaim_app();

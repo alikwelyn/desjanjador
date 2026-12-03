@@ -43,7 +43,20 @@ fn compile_icon(out: &Path) {
         .trim_start_matches(r"\\?\")
         .replace('\\', "/");
     let rc = out.join("desjanjador.rc");
-    fs::write(&rc, format!("101 ICON \"{path}\"\n")).expect("gerar recurso Windows");
+    let dialog = r#"
+102 DIALOGEX 0, 0, 280, 98
+STYLE 0x80C808C0
+CAPTION "Ativar desjanjador"
+FONT 9, "Segoe UI"
+BEGIN
+    LTEXT "Cole seu convite DJ2-:", -1, 10, 10, 260, 10
+    EDITTEXT 1001, 10, 26, 260, 15, 0x50810080
+    LTEXT "", 1002, 10, 48, 260, 22
+    DEFPUSHBUTTON "Ativar", 1, 155, 76, 55, 14
+    PUSHBUTTON "Cancelar", 2, 215, 76, 55, 14
+END
+"#;
+    fs::write(&rc, format!("101 ICON \"{path}\"\n{dialog}")).expect("gerar recurso Windows");
     let msvc = env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     let resource = out.join(if msvc {
         "desjanjador.res"

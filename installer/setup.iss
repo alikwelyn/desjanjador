@@ -72,7 +72,7 @@
 ; build local sem /D. O guard `#ifndef` é obrigatório: sem ele o ISCC recusa o
 ; /D com "redefinition of MyAppVersion".
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.1"
+  #define MyAppVersion "0.2.2"
 #endif
 
 ; GUID estável: NUNCA mude, senão o Windows trata como outro produto e não
@@ -174,7 +174,7 @@ Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\{#MyAppServiceExeName}"; De
 ; `scripts/package-dist.ps1` ainda copia uma via para o ZIP de release.
 ; O `skipifsourcedoesntexist` é proposital — sem a DLL o app ainda abre (modo
 ; simulado/auto-instalação do driver), e o [Code] avisa o usuário no fim.
-Source: "third-party\wireguard.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\wireguard.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 ; Licenças: primeiro as do staging (autoritativas, geradas pelo pipeline) e
 ; depois as locais de `installer\licenses\` como fallback.
@@ -254,7 +254,7 @@ const
   { A DLL oficial do WireGuard NÃO é versionada neste repositório (licença do
     projeto WireGuard). O valor abaixo é resolvido pelo ISPP em tempo de
     compilação; a função Pascal fica depois das declarações de var. }
-#if FileExists(AddBackslash(SourcePath) + "third-party\wireguard.dll")
+#if FileExists(AddBackslash(SourcePath) + "..\" + SourceDir + "\desjanjador-" + MyAppVersion + "\wireguard.dll") || FileExists(AddBackslash(SourcePath) + "third-party\wireguard.dll")
   #define WG_DLL_INCLUDED "True"
 #else
   #define WG_DLL_INCLUDED "False"

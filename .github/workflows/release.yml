@@ -68,6 +68,12 @@ jobs:
       - name: Instalar Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
+      - name: Conferir wireguard.dll no staging
+        shell: pwsh
+        run: |
+          $dll = "dist\stage\Fio-${{ needs.build.outputs.version }}\wireguard.dll"
+          if (-not (Test-Path $dll)) { throw "wireguard.dll ausente no staging: instalador sairia sem transporte real" }
+          "wireguard.dll no staging: " + (Get-FileHash $dll -Algorithm SHA256).Hash.ToLower()
       - name: Compilar instalador
         shell: pwsh
         run: |

@@ -2,6 +2,15 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [0.2.2] — 2026-12-03
+
+### Corrigido
+
+- **Instalador da 0.2.1 saiu sem a wireguard.dll**: o job do instalador parte de um checkout
+  limpo e a DLL (não versionada) não estava lá; o skipifsourcedoesntexist a omitia em
+  silêncio. Agora o instalador pega a DLL do **staging** (que o empacotamento garante) e o
+  pipeline falha se ela não estiver presente antes de compilar.
+- Zip da 0.2.1 já estava correto (continha a DLL) — só o instalador era afetado.
 ## [0.2.1] — 2026-12-03
 
 ### Adicionado

@@ -282,8 +282,18 @@ fn run_report(note: &str, report_out: &Path, webhook: Option<&str>) -> ExitCode 
             },
         );
 
-    // 1) arquivo local (sempre; é o que o suporte/você vai ler)
-    let json = report.to_json();
+    // 1) arquivo local (sempre; é o que o suporte/você vai ler).
+    // Mesmas regras de privacidade do envio: sem identidade por padrão, tanto no
+    // arquivo quanto na rede (achado na verificação: o arquivo local vazava
+    // hostname/usuário mesmo com include_identity = false).
+    let mut local_report = report.clone();
+    if !cfg.telemetry.include_identity {
+        local_report.strip_identity();
+    }
+    if !cfg.telemetry.include_system_info {
+        local_report.strip_system_info();
+    }
+    let json = local_report.to_json();
     if let Some(parent) = report_out.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -300,7 +310,7 @@ fn run_report(note: &str, report_out: &Path, webhook: Option<&str>) -> ExitCode 
         println!("sem endpoint configurado: nada foi enviado pela rede (relatório só local)");
         return ExitCode::SUCCESS;
     }
-    match reporter.send_or_queue(&report) {
+    match reporter.send_or_queue(&local_report) {
         SendOutcome::Sent { bytes, status } => {
             println!("relatório enviado: {bytes} bytes (HTTP {status})");
             ExitCode::SUCCESS

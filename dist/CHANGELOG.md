@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.1.2] — 2026-12-03 · **beta**
+
+### Corrigido (privacidade)
+
+- **O relatório local vazava hostname/usuário** mesmo com `include_identity = false`: o
+  mascaramento só era aplicado no envio. Agora `--report` grava o arquivo
+  (`reports/desjanjador-report.json`) já sem identidade por padrão, e o mesmo relatório
+  preparado é o enviado. Verificado: campos saem como `[oculto]`.
+- Confirmado por inspeção dos binários: o token do webhook **não está mais embutido**
+  (a string `discord.com/api/webhooks` que resta é o padrão de *redação* do
+  `sanitize`, não uma credencial).
 ## [1.1.1] — 2026-12-03 · **beta**
 
 Resposta à revisão: webhook fora do binário, validação local completa e pesquisa de

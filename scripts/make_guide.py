@@ -177,7 +177,7 @@ def build(out: Path) -> None:
 
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(24)
-    r = p.add_run("Versão 1.1.1 (beta) · Windows 10/11 x64 · servidor Linux próprio via WireGuard")
+    r = p.add_run("Versão 1.1.2 (beta) · Windows 10/11 x64 · servidor Linux próprio via WireGuard")
     r.font.size = Pt(11)
     r.font.color.rgb = AZUL
     r.bold = True
@@ -187,7 +187,7 @@ def build(out: Path) -> None:
         ["Item", "Valor"],
         [
             ["Repositório", "https://github.com/alikwelyn/desjanjador"],
-            ["Release desta versão", "https://github.com/alikwelyn/desjanjador/releases/tag/v1.1.1"],
+            ["Release desta versão", "https://github.com/alikwelyn/desjanjador/releases/tag/v1.1.2"],
             ["Instalador (autocontido)", "Desjanjador-Setup-x64.exe (~3,5 MB, já inclui a wireguard.dll)"],
             ["Pacote portátil", "desjanjador-1.0.0-x64.zip (~4,0 MB, mesmo conteúdo do instalador)"],
             ["Testes automatizados", "389 testes, 0 falhas (cargo test --workspace)"],
@@ -209,7 +209,7 @@ def build(out: Path) -> None:
     # --- 1. resposta rápida -------------------------------------------------
     doc.add_heading("1. Já está compilado? Sim — e onde pegar", level=1)
     doc.add_paragraph(
-        "A versão 1.1.1 (beta) foi construída pelo pipeline (MSVC no GitHub Actions) e publicada como "
+        "A versão 1.1.2 (beta) foi construída pelo pipeline (MSVC no GitHub Actions) e publicada como "
         "release. Cada tag gera: o instalador, o pacote portátil, o manifesto de atualização e "
         "o registro da release. Nada precisa ser compilado para testar."
     )

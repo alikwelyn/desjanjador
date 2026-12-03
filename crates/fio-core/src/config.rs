@@ -115,6 +115,9 @@ pub struct UpdateConfig {
     pub check_interval_secs: u64,
     /// Verificação de SHA-256 do instalador baixado (sempre ligada no release).
     pub verify_sha256: bool,
+    /// Exige assinatura Ed25519 válida no manifesto (fail-closed). Padrão: falso
+    /// no beta; ligue quando o pipeline passar a assinar o manifesto.
+    pub require_signature: bool,
     /// Instalação silenciosa após o download (senão a UI pede confirmação).
     pub auto_install: bool,
     /// Tempo máximo de download, em segundos.
@@ -128,10 +131,13 @@ impl Default for UpdateConfig {
                 "https://raw.githubusercontent.com/alikwelyn/desjanjador/main/dist/manifest.json"
                     .to_string(),
             channel: UpdateChannel::Stable,
-            enforcement: UpdateEnforcement::Hard,
+            // Atualização obrigatória DESLIGADA por padrão (beta): o manifesto só bloqueia
+            // o uso quando o dono configurar `enforcement = "hard"`.
+            enforcement: UpdateEnforcement::Soft,
             check_on_start: true,
             check_interval_secs: 6 * 60 * 60,
             verify_sha256: true,
+            require_signature: false,
             auto_install: false,
             download_timeout_secs: 300,
         }

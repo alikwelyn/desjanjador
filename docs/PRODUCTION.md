@@ -109,7 +109,7 @@ Telemetria: **desligada por padrão** e sem hostname/usuário. Quando ligada, va
 ## 5. Atualização
 
 - O app consulta `dist/manifest.json` no `main` do repositório e compara com a versão instalada.
-- Versão nova ⇒ **bloqueia o Conectar** e oferece “Atualizar agora” (download do GitHub
+- **Atualização obrigatória desligada por padrão** (`enforcement = "soft"`): versão nova é
   Release, verificação de **SHA-256**, execução silenciosa do instalador).
 - O serviço também recusa `Connect` com `update_required` (defesa em profundidade).
 - Sem rede: usa o cache; se a última checagem exigia atualização, continua bloqueado.

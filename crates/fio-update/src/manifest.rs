@@ -40,6 +40,11 @@ pub struct Manifest {
     #[serde(default)]
     pub mandatory: bool,
     pub assets: Vec<Asset>,
+    /// Assinatura Ed25519 (base64) do payload canônico. Ver `signing`.
+    ///
+    /// Ausente = manifesto não assinado; presente e inválida = adulterado.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<String>,
 }
 
 fn default_schema() -> u32 {

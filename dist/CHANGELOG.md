@@ -2,6 +2,53 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.1.3] — 2026-12-03 · **beta**
+
+Resposta à revisão da tag 1.1.2: autenticidade real dos componentes, FlowRegistry O(1),
+script de validação sem falsos positivos e manifesto assinado com Ed25519.
+
+### Segurança dos componentes (P0)
+
+- `app_routing::probe` **não classifica mais por existência/tamanho**: exige assinatura
+  Authenticode válida (**cadeia completa**, `WinVerifyTrust`) da DLL **e** do driver; pin de
+  SHA-256 quando existir (`PINNED_SHA256`). Sem evidência, o estado é `Untrusted` com motivo.
+- Teste positivo com binário assinado do sistema (`kernel32.dll` → `Trusted`) e negativo com
+  arquivos falsos de tamanho plausível → `Untrusted`. A API de assinatura foi exercitada de verdade.
+
+### FlowRegistry (P0 de engenharia)
+
+- Consulta **O(1)** (chave do `HashMap` é protocolo+5-tuple → PID), sem varredura linear.
+- **Expiração checada na consulta** (não depende de `prune`), reutilização de PID tratada,
+  teto de memória com despejo do mais antigo e `Mutex` interno para uso multi-thread.
+- Testes: expiração sem prune, PID reciclado, teto, IPv6 e **concorrência com 8 threads**.
+
+### `verify-production.ps1` (P0 de QA)
+
+- `try/finally` garantindo **desconexão e restauração** mesmo com exceção.
+- Leitura do Named Pipe com **timeout efetivo** (`ReadLineAsync` + `Wait`).
+- Comparação do **conjunto** de rotas (`prefixo|interface|gateway`), não da quantidade.
+- Handshake **recente e posterior ao connect** (janela configurável).
+- Tráfego **bidirecional** (TX>0 **e** RX>0), não a soma.
+- Latência **antes/durante/depois** com Δ e meta de overhead local ≤ 2 ms.
+- IPv6 com **conectividade TCP real**, não só resolução.
+- Classificação `passed/failed/skipped/not_run`; **aprovação só com todas as obrigatórias
+  executadas e aprovadas** (mock nunca aprova).
+- Relatório local sem PII: caminho do perfil e endpoint viram **hash curto** (`-IncludeIdentity`
+  é opt-in explícito).
+
+### Atualização assinada (P1)
+
+- Manifesto ganhou `signature` Ed25519: payload canônico (sem o campo) assinado; verificação
+  com **chave pública embutida**; assinatura inválida é **sempre** rejeitada, ausente só passa
+  com `require_signature = false` (padrão do beta).
+- **Enforcement padrão agora é `soft`** — atualização obrigatória desligada por padrão.
+- Chave privada nunca entra no repositório/binário (`%USERPROFILE%\.desjanjador` ou secret
+  `DESJANJADOR_MANIFEST_KEY`); `scripts/sign-manifest.ps1` e passo opcional no workflow.
+- Testes: assinatura válida, adulteração, ausente, lixo, payload canônico estável.
+
+### Distribuição / webhook
+
+- `docs/SECURITY.md` traz a ação obrigatória de **revogar o webhook antigo** no Discord.
 ## [1.1.2] — 2026-12-03 · **beta**
 
 ### Corrigido (privacidade)

@@ -4,6 +4,19 @@ Modelo de ameaças honesto: o desjanjador roda em um Windows pessoal, com um ser
 que altera a configuração de rede. O que dá para proteger, protegemos; o que não dá, está
 listado no fim.
 
+## 0. Ação pendente do administrador: revogar o webhook antigo
+
+O webhook estava **embutido** nas builds até a 1.1.1 (ofuscado, mas extraível). Removê-lo do
+código **não invalida** o token que já circulou: quem baixou um instalador antigo ainda tem a
+credencial. Ação obrigatória:
+
+1. No Discord: **Excluir webhook** (ou regenerar o token) do canal usado.
+2. Criar um novo webhook só se necessário e guardá-lo como secret do CI
+   (`DESJANJADOR_REPORT_WEBHOOK` para os scripts) — nunca no código.
+3. Considerar os instaladores antigos fora de circulação.
+4. O CI já varre o repositório em busca de chaves/webhooks; artefatos publicados também devem
+   ser conferidos antes de distribuir.
+
 ## 1. Ativos
 
 | Ativo | Onde vive | Por que importa |

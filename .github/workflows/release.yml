@@ -116,6 +116,14 @@ jobs:
             -Channel "beta" `
             -Out "dist/manifest.json" `
             -NotesOut "dist/RELEASE_NOTES.md"
+      - name: Assinar manifesto (Ed25519) se o secret existir
+        if: ${{ secrets.DESJANJADOR_MANIFEST_KEY != '' }}
+        shell: pwsh
+        env:
+          MANIFEST_KEY: ${{ secrets.DESJANJADOR_MANIFEST_KEY }}
+        run: |
+          cargo run -q -p fio-update --example sign_manifest -- sign "$env:MANIFEST_KEY" "dist/manifest.json"
+          if ($LASTEXITCODE -ne 0) { throw "assinatura do manifesto falhou" }
       - name: Criar ou atualizar release
         shell: pwsh
         env:

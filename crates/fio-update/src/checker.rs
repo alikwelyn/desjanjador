@@ -17,6 +17,8 @@ pub struct UpdatePolicy {
     pub channel: UpdateChannel,
     pub enforcement: UpdateEnforcement,
     pub verify_sha256: bool,
+    /// Exige assinatura Ed25519 válida no manifesto (fail-closed quando ligado).
+    pub require_signature: bool,
     pub timeout_secs: u64,
     pub max_installer_bytes: usize,
 }
@@ -35,6 +37,7 @@ impl UpdatePolicy {
             channel: cfg.channel,
             enforcement: cfg.enforcement,
             verify_sha256: cfg.verify_sha256,
+            require_signature: cfg.require_signature,
             timeout_secs: cfg.download_timeout_secs.clamp(10, 3600),
             max_installer_bytes: 96 * 1024 * 1024,
         }
@@ -132,7 +135,21 @@ impl UpdateChecker {
             ..Default::default()
         };
         let text = fio_http::get_text(&self.policy.manifest_url, &opts)?;
-        Manifest::parse(&text)
+        let manifest = Manifest::parse(&text)?;
+        // Autenticidade ANTES de confiar no hash/versão: assinatura inválida é
+        // rejeitada sempre; ausente só passa se não for obrigatória.
+        match crate::signing::verify_manifest(&manifest)? {
+            crate::signing::SignatureVerdict::Valid => {}
+            crate::signing::SignatureVerdict::Missing => {
+                if self.policy.require_signature {
+                    return Err(FioError::Config(
+                        "manifesto sem assinatura Ed25519 e require_signature = true".into(),
+                    ));
+                }
+                // Sem log aqui para não acoplar: o serviço/app registra a decisão.
+            }
+        }
+        Ok(manifest)
     }
 
     /// Consulta o manifesto e decide.
@@ -324,6 +341,7 @@ mod tests {
                 size: 1024,
                 kind: AssetKind::Installer,
             }],
+            signature: None,
         }
     }
 
@@ -348,12 +366,20 @@ mod tests {
     }
 
     #[test]
-    fn mandatory_bloqueia() {
+    fn mandatory_bloqueia_apenas_com_enforcement_hard() {
         let mut m = manifest("0.2.0", "0.1.0");
         m.mandatory = true;
-        let c = UpdateChecker::new(UpdatePolicy::default());
-        let d = c.decide(&m, "0.1.0");
-        assert!(d.required && d.blocking(), "mandatory exige atualização");
+        // Padrão do beta: soft (não bloqueia).
+        let soft = UpdateChecker::new(UpdatePolicy::default());
+        let d_soft = soft.decide(&m, "0.1.0");
+        assert!(d_soft.required, "mandatory marca required");
+        assert!(!d_soft.blocking(), "soft não bloqueia");
+        // Com enforcement hard, bloqueia.
+        let hard = UpdateChecker::new(UpdatePolicy {
+            enforcement: UpdateEnforcement::Hard,
+            ..UpdatePolicy::default()
+        });
+        assert!(hard.decide(&m, "0.1.0").blocking());
     }
 
     #[test]

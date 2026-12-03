@@ -19,10 +19,12 @@
 pub mod cache;
 pub mod checker;
 pub mod manifest;
+pub mod signing;
 
 pub use cache::UpdateCache;
 pub use checker::{UpdateChecker, UpdateDecision, UpdatePolicy};
 pub use manifest::{Asset, AssetKind, Manifest};
+pub use signing::{verify_manifest, SignatureVerdict, MANIFEST_PUBKEY_B64};
 
 /// Argumentos de instalação silenciosa do Inno Setup.
 pub const SILENT_INSTALL_ARGS: &str = "/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL";

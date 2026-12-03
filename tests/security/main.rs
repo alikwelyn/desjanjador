@@ -72,6 +72,7 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
             size: payload.len() as u64,
             kind: AssetKind::Installer,
         }],
+        signature: None,
     };
     let manifest_path = dir.join("manifest.json");
     std::fs::write(&manifest_path, serde_json::to_string(&manifest).unwrap()).unwrap();

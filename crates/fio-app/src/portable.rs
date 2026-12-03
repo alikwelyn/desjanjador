@@ -150,7 +150,12 @@ pub fn clipboard_credential(owner: HWND) -> Result<Option<String>, String> {
 }
 
 pub fn first_run(initial: &StatusReport) -> Result<(), String> {
-    if initial.profile_id.is_none() {
+    let activated = initial
+        .profile_id
+        .as_deref()
+        .and_then(|id| id.strip_prefix("pc-"))
+        .is_some_and(|slot| slot.len() == 2 && matches!(slot.parse::<u8>(), Ok(1..=10)));
+    if !activated {
         if let Some(code) = clipboard_credential(null_mut())? {
             activate(code)?;
             notify(
@@ -342,12 +347,12 @@ fn prepare_components(service: &[u8], dll: &[u8], owner: &str) -> io::Result<()>
             "Não foi possível consultar o serviço do Windows",
         ));
     }
+    let base = known_program_files()?.join("desjanjador-portable");
+    let dir = base.join(env!("CARGO_PKG_VERSION"));
+    let service_path = dir.join("desjanjador-service.exe");
     if !registered.success() {
-        let base = known_program_files()?.join("desjanjador-portable");
         protected_dir(&base)?;
-        let dir = base.join(env!("CARGO_PKG_VERSION"));
         protected_dir(&dir)?;
-        let service_path = dir.join("desjanjador-service.exe");
         write_component(&service_path, service)?;
         write_component(&dir.join("wireguard.dll"), dll)?;
         let data =
@@ -359,7 +364,36 @@ fn prepare_components(service: &[u8], dll: &[u8], owner: &str) -> io::Result<()>
         if !installed.status.success() {
             return Err(io::Error::other("O registro do serviço falhou"));
         }
+    } else {
+        let registered_service = ServiceRegistration::open()?;
+        let old_path = base.join("1.2.0").join("desjanjador-service.exe");
+        let configured = registered_service.binary()?;
+        if configured.eq_ignore_ascii_case(&format!("\"{}\"", old_path.display())) {
+            if status().map_err(io::Error::other)?.state
+                != fio_core::state::ConnectionState::Disconnected
+            {
+                return Err(io::Error::other("Desconecte o portátil antes de atualizar"));
+            }
+            protected_dir(&base)?;
+            protected_dir(&dir)?;
+            write_component(&service_path, service)?;
+            write_component(&dir.join("wireguard.dll"), dll)?;
+            registered_service.stop(&sc)?;
+            if let Err(error) = registered_service
+                .set_binary(&service_path)
+                .and_then(|_| start_service(&sc))
+            {
+                registered_service.set_binary(&old_path)?;
+                start_service(&sc)?;
+                return Err(error);
+            }
+            return Ok(());
+        }
     }
+    start_service(&sc)
+}
+
+fn start_service(sc: &Path) -> io::Result<()> {
     let started = hidden_command(&sc)
         .args(["start", fio_core::SERVICE_NAME])
         .output()?
@@ -370,9 +404,127 @@ fn prepare_components(service: &[u8], dll: &[u8], owner: &str) -> io::Result<()>
     Ok(())
 }
 
+struct ServiceRegistration(windows_sys::Win32::System::Services::SC_HANDLE);
+
+impl ServiceRegistration {
+    fn open() -> io::Result<Self> {
+        use windows_sys::Win32::System::Services::*;
+        // SAFETY: a constante do serviço é UTF-16 terminada em NUL.
+        unsafe {
+            let manager = OpenSCManagerW(null_mut(), null_mut(), SC_MANAGER_CONNECT);
+            if manager.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            let service = OpenServiceW(
+                manager,
+                wide(fio_core::SERVICE_NAME).as_ptr(),
+                SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS | SERVICE_CHANGE_CONFIG,
+            );
+            let result = if service.is_null() {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(Self(service))
+            };
+            CloseServiceHandle(manager);
+            result
+        }
+    }
+
+    fn binary(&self) -> io::Result<String> {
+        use windows_sys::Win32::System::Services::*;
+        let mut bytes = 0u32;
+        // SAFETY: as duas chamadas da API calculam e preenchem um buffer alinhado.
+        unsafe {
+            QueryServiceConfigW(self.0, null_mut(), 0, &mut bytes);
+            if bytes == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let mut buffer = vec![0u64; (bytes as usize).div_ceil(8)];
+            let config = buffer.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+            if QueryServiceConfigW(self.0, config, buffer.len() as u32 * 8, &mut bytes) == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let path = (*config).lpBinaryPathName;
+            let len = (0..)
+                .find(|&i| *path.add(i) == 0)
+                .expect("terminador do SCM");
+            Ok(String::from_utf16_lossy(std::slice::from_raw_parts(
+                path, len,
+            )))
+        }
+    }
+
+    fn set_binary(&self, path: &Path) -> io::Result<()> {
+        use windows_sys::Win32::System::Services::*;
+        let name = wide(format!("\"{}\"", path.display()));
+        // SAFETY: handle aberto e caminho UTF-16 válido. Os demais campos ficam intactos.
+        if unsafe {
+            ChangeServiceConfigW(
+                self.0,
+                SERVICE_NO_CHANGE,
+                SERVICE_NO_CHANGE,
+                SERVICE_NO_CHANGE,
+                name.as_ptr(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    fn stop(&self, sc: &Path) -> io::Result<()> {
+        use windows_sys::Win32::System::Services::*;
+        let outcome = hidden_command(sc)
+            .args(["stop", fio_core::SERVICE_NAME])
+            .output()?
+            .status;
+        if !outcome.success() && outcome.code() != Some(1062) {
+            return Err(io::Error::other(
+                "Não foi possível parar o serviço anterior",
+            ));
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let mut state = SERVICE_STATUS::default();
+            // SAFETY: handle aberto e estrutura de saída inicializada.
+            if unsafe { QueryServiceStatus(self.0, &mut state) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            if state.dwCurrentState == SERVICE_STOPPED {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(io::Error::other("O serviço anterior ainda não parou"));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+impl Drop for ServiceRegistration {
+    fn drop(&mut self) {
+        // SAFETY: handle obtido em open e liberado uma vez.
+        unsafe {
+            windows_sys::Win32::System::Services::CloseServiceHandle(self.0);
+        }
+    }
+}
+
 pub fn ensure_service() -> Result<Box<StatusReport>, String> {
     if let Ok(status) = status() {
-        return compatible(status);
+        if status.build.version != "1.2.0" || status.dry_run {
+            return compatible(status);
+        }
+        if status.state != fio_core::state::ConnectionState::Disconnected {
+            return Err("Desconecte o portátil 1.2.0 antes de atualizar.".into());
+        }
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let verb = wide("runas");

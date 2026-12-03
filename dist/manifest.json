@@ -4,7 +4,7 @@
   "version": "1.1.1",
   "min_supported": "1.0.0",
   "channel": "beta",
-  "released_at": "2026-12-03T04:01:13Z",
+  "released_at": "2026-12-03T04:04:34Z",
   "notes": "desjanjador 1.1.1 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
   "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v1.1.1",
   "mandatory": false,
@@ -12,8 +12,8 @@
     {
       "name": "Desjanjador-Setup-x64.exe",
       "url": "https://github.com/alikwelyn/desjanjador/releases/download/v1.1.1/Desjanjador-Setup-x64.exe",
-      "sha256": "7c58bedeab2b99c6867e5ffcab2089f48b5fa7ca46a6434dca8c76f51feeaad5",
-      "size": 3615532,
+      "sha256": "111a7ccc915a6887f455103ca0ce32b56710071f73ddfb58740f5a7dec757a69",
+      "size": 3552057,
       "kind": "installer"
     }
   ]

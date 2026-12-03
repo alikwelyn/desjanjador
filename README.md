@@ -19,13 +19,15 @@
 Tela única, sem abas e sem animação contínua. Renders gerados pelo próprio binário
 (`desjanjador.exe --render-preview`), não são mockups:
 
-| Desconectado | Conectado | Atualização obrigatória |
+| Desconectado (janela real) | Conectado (janela real) | Bloqueio de atualização |
 | --- | --- | --- |
-| ![Desconectado](docs/screenshots/ui-disconnected.png) | ![Conectado](docs/screenshots/ui-connected.png) | ![Atualização obrigatória](docs/screenshots/ui-update.png) |
+| ![Desconectado](docs/screenshots/ui-real-disconnected.png) | ![Conectado](docs/screenshots/ui-real-connected.png) | ![Cliente 0.1.0 bloqueado](docs/screenshots/ui-gate-010-bloqueada.png) |
 
 | Diagnóstico | Ícones da bandeja |
 | --- | --- |
 | ![Diagnóstico](docs/screenshots/ui-diagnostics.png) | ![Bandeja](docs/screenshots/tray-icons.png) |
+
+Guia de teste completo (PDF): [docs/desjanjador-guia-de-teste.pdf](docs/desjanjador-guia-de-teste.pdf)
 
 ## O que é
 

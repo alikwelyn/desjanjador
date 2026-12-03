@@ -90,7 +90,7 @@ pub fn status() -> Result<Box<StatusReport>, String> {
 }
 
 fn activate(code: String) -> Result<(), String> {
-    fio_core::activation::Activation::decode(&code).map_err(|e| e.to_string())?;
+    fio_core::activation::invite_code(&code).map_err(|e| e.to_string())?;
     let mut client = PipeClient::connect(1500).map_err(|e| e.message)?;
     call(&mut client, 1, &hello())?;
     match call(&mut client, 2, &Request::ActivateProfile { code })? {
@@ -126,9 +126,7 @@ pub fn clipboard_credential(owner: HWND) -> Result<Option<String>, String> {
             return Err("Área de transferência ocupada. Tente novamente.".into());
         }
         let handle = GetClipboardData(u32::from(CF_UNICODETEXT));
-        let result = if handle.is_null()
-            || GlobalSize(handle) > (fio_core::activation::MAX_CODE_BYTES + 3) * 2
-        {
+        let result = if handle.is_null() || GlobalSize(handle) > 16_384 {
             Err("Copie um código de ativação válido e tente novamente.".into())
         } else {
             let len = GlobalSize(handle) / 2;
@@ -147,7 +145,7 @@ pub fn clipboard_credential(owner: HWND) -> Result<Option<String>, String> {
         CloseClipboard();
         result?
     };
-    fio_core::activation::Activation::decode(&code).map_err(|e| e.to_string())?;
+    fio_core::activation::invite_code(&code).map_err(|e| e.to_string())?;
     Ok(Some(code))
 }
 

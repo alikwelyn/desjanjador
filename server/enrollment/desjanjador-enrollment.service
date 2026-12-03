@@ -1,0 +1,22 @@
+[Unit]
+Description=desjanjador device enrollment
+After=wg-quick@wg-djprod.service
+Requires=wg-quick@wg-djprod.service
+PartOf=wg-quick@wg-djprod.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/desjanjador-enrollment/enroll.py serve
+Restart=on-failure
+RestartSec=3
+StateDirectory=desjanjador-enrollment
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target

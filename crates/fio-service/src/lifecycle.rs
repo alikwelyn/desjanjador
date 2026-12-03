@@ -1004,13 +1004,46 @@ impl Lifecycle {
     }
 
     pub fn activate_profile(&self, code: &str) -> FioResult<String> {
-        let activation = fio_core::activation::Activation::decode(code)?;
+        let code = fio_core::activation::invite_code(code)?;
+        let mut private_key = zeroize::Zeroizing::new([0u8; 32]);
+        {
+            let mut inner = self.lock();
+            if inner.net.is_active() {
+                return Err(FioError::Service(
+                    "Desconecte antes de ativar outro perfil".into(),
+                ));
+            }
+            let name = crate::enrollment::DEVICE_SECRET;
+            if inner.secrets.contains(name) {
+                let saved = inner.secrets.get(name)?;
+                if saved.len() != private_key.len() {
+                    return Err(FioError::Secret("Chave do dispositivo inválida".into()));
+                }
+                private_key.copy_from_slice(&saved);
+            } else {
+                getrandom::getrandom(private_key.as_mut()).map_err(|_| {
+                    FioError::Secret("Falha ao gerar a chave do dispositivo".into())
+                })?;
+                inner.secrets.set(
+                    name,
+                    private_key.as_ref(),
+                    fio_security::DpapiScope::Machine,
+                )?;
+                inner.secrets.flush()?;
+            }
+        }
+        let data = self
+            .paths
+            .config
+            .parent()
+            .ok_or_else(|| FioError::Config("Pasta do serviço ausente".into()))?;
+        let (id, profile) = crate::enrollment::enroll(code, &private_key, data)?;
         self.store_profile(
-            &activation.profile,
-            &activation.id,
-            Some(&activation.routes),
+            &profile,
+            &id,
+            Some(&[crate::enrollment::RELAY_RULE.to_string()]),
         )?;
-        Ok(activation.id)
+        Ok(id)
     }
 
     fn store_profile(
@@ -1087,6 +1120,13 @@ impl Lifecycle {
         let inner = self.lock();
         let profile = inner.config.require_profile()?.clone();
         let key = inner.secrets.get(&profile.secret_ref)?;
+        let device = crate::enrollment::DEVICE_SECRET;
+        if inner.secrets.contains(device) && inner.secrets.get(device)?.as_slice() == key.as_slice()
+        {
+            return Err(FioError::Secret(
+                "A chave de um dispositivo ativado não pode ser exportada pelo app".into(),
+            ));
+        }
         if key.len() != 32 {
             return Err(FioError::Secret(format!(
                 "chave privada no cofre tem {} bytes (esperado 32)",

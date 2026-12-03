@@ -1,4 +1,8 @@
-use std::{env, fs, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 fn main() {
     println!("cargo:rerun-if-env-changed=DESJANJADOR_PORTABLE_PAYLOAD");
@@ -25,4 +29,54 @@ fn main() {
     };
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     fs::write(out.join("portable_payload.rs"), payload).expect("gerar referência ao payload");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        compile_icon(&out);
+    }
+}
+
+fn compile_icon(out: &Path) {
+    let icon = Path::new("../../installer/resources/fio.ico");
+    println!("cargo:rerun-if-changed={}", icon.display());
+    let icon = fs::canonicalize(icon).expect("ícone do desjanjador");
+    let path = icon
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .replace('\\', "/");
+    let rc = out.join("desjanjador.rc");
+    fs::write(&rc, format!("101 ICON \"{path}\"\n")).expect("gerar recurso Windows");
+    let msvc = env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    let resource = out.join(if msvc {
+        "desjanjador.res"
+    } else {
+        "desjanjador-icon.o"
+    });
+    let status = if msvc {
+        let sdk = env::var_os("ProgramFiles(x86)").and_then(|root| {
+            let directories = fs::read_dir(PathBuf::from(root).join("Windows Kits/10/bin")).ok()?;
+            directories
+                .filter_map(Result::ok)
+                .map(|entry| entry.path().join("x64/rc.exe"))
+                .filter(|path| path.is_file())
+                .max()
+        });
+        Command::new(sdk.unwrap_or_else(|| PathBuf::from("rc.exe")))
+            .arg("/nologo")
+            .arg("/fo")
+            .arg(&resource)
+            .arg(&rc)
+            .status()
+    } else {
+        Command::new("x86_64-w64-mingw32-windres")
+            .args(["-O", "coff", "-i"])
+            .arg(&rc)
+            .arg("-o")
+            .arg(&resource)
+            .status()
+    }
+    .expect("executar compilador de recursos do Windows");
+    assert!(status.success(), "falha ao compilar o ícone");
+    println!(
+        "cargo:rustc-link-arg-bin=desjanjador={}",
+        resource.display()
+    );
 }

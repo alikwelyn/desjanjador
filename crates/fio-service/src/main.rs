@@ -32,6 +32,7 @@
 
 mod audit;
 mod dispatch;
+mod enrollment;
 mod ipc_client;
 mod ipc_server;
 mod lifecycle;

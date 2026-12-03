@@ -4,19 +4,16 @@ Baixe `desjanjador.exe` e abra o arquivo. Na primeira execução, autorize o Win
 
 O download contém a interface, o serviço, a DLL oficial e as respectivas licenças. O Windows extrai os componentes em `Program Files\desjanjador-portable` e registra o serviço para recuperar a rede em caso de falha. O driver é ativado na primeira conexão. As configurações e o cofre DPAPI são gerenciados pelo serviço. Para uma máquina com o serviço de outra versão, desinstale o serviço anterior antes de abrir o portátil.
 
-## Emitir um código
+## Códigos e vagas
 
-Crie um peer individual no servidor e confirme que o perfil WireGuard correspondente já está autorizado. Gere o código em uma pasta privada usando PowerShell 7.
+Cada computador precisa copiar uma linha inteira começando com `DJ2-` na primeira ativação. O serviço gera uma chave WireGuard no próprio Windows, guarda-a pelo DPAPI e envia somente a chave pública à VPS por TLS. A VPS vincula o código à primeira chave pública aceita. Uma nova tentativa com a mesma chave pode recuperar uma ativação interrompida. A conexão diária usa a credencial já guardada.
 
-```powershell
-.\scripts\new-activation-code.ps1 -Profile 'C:\Privado\PC.conf' -Id 'pc' -Route '1.0.0.1/32' -Out 'C:\Privado\pc.codigo'
-```
+A VPS aceita dez vagas, com uma chave pública por vaga. Reinstalar o Windows ou apagar o cofre pode exigir que o administrador reassocie a vaga. Códigos antigos `DJ1.` precisam ser substituídos por convites `DJ2-`. Envie cada convite individualmente por um canal privado.
 
-A ativação usa roteamento seletivo. Indique os destinos IPv4 cobertos pelos `AllowedIPs` do perfil que devem passar pelo túnel. Os demais destinos continuam diretos.
+A configuração inicial roteia seletivamente `1.0.0.1/32` pelo túnel. Os demais destinos continuam diretos.
 
-O código é a credencial daquele peer em formato copiável. Entregue-o por um canal privado e limpe a área de transferência após usar. Ele permanece reutilizável até a revogação do peer no servidor. Emita um código por dispositivo.
+Para operar a emissão, consulte [o serviço de ativação](../server/enrollment/README.md).
 
 ## Compilar
 
 Com o toolchain Rust para Windows x64 e os arquivos oficiais obtidos com `scripts/fetch-wireguard.ps1`, execute `scripts/package-portable.ps1`. O artefato fica em `dist/stage/portable/desjanjador.exe`. O argumento `--licenses` exibe as licenças incorporadas.
-

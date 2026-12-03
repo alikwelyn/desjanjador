@@ -81,8 +81,15 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
         UpdatePolicy::from_config(&UpdateConfig::default())
             .with_manifest_url(manifest_path.to_string_lossy().to_string()),
     );
-    // Política de produção: versão nova sozinha é OPCIONAL (não bloqueia).
+    // Política do beta: versão nova sozinha é OPCIONAL (não bloqueia).
+    // Bloqueio de uso exige `mandatory = true` no manifesto E enforcement hard.
     let decision = checker.check().unwrap();
+    if decision.required {
+        assert!(
+            decision.recommended,
+            "versão nova não pode exigir sem mandatory"
+        );
+    }
     assert!(
         !decision.required,
         "atualização comum não pode bloquear o uso"
@@ -95,8 +102,22 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
     let mut obrigatorio = manifest.clone();
     obrigatorio.mandatory = true;
     std::fs::write(&manifest_path, serde_json::to_string(&obrigatorio).unwrap()).unwrap();
+    // Com enforcement padrão (soft) `mandatory` marca required mas não bloqueia;
+    // o bloqueio real aparece quando o dono configura `enforcement = "hard"`.
     let d_critica = checker.check().unwrap();
-    assert!(d_critica.required && d_critica.blocking());
+    assert!(d_critica.required, "mandatory marca required");
+    assert!(!d_critica.blocking(), "soft não bloqueia");
+    let hard = UpdateChecker::new(
+        UpdatePolicy::from_config(&UpdateConfig {
+            enforcement: UpdateEnforcement::Hard,
+            ..Default::default()
+        })
+        .with_manifest_url(manifest_path.to_string_lossy().to_string()),
+    );
+    assert!(
+        hard.check().unwrap().blocking(),
+        "hard + mandatory bloqueia até instalar"
+    );
     std::fs::write(&manifest_path, serde_json::to_string(&manifest).unwrap()).unwrap();
 
     // Download + verificação.
@@ -126,10 +147,10 @@ fn enforcement_soft_serve_apenas_para_desenvolvimento() {
     };
     let policy = UpdatePolicy::from_config(&cfg);
     assert_eq!(policy.enforcement, UpdateEnforcement::Soft);
-    // Padrão de produção é hard.
+    // Padrão do beta é soft: atualização obrigatória desligada por padrão.
     assert_eq!(
         UpdatePolicy::from_config(&UpdateConfig::default()).enforcement,
-        UpdateEnforcement::Hard
+        UpdateEnforcement::Soft
     );
 }
 

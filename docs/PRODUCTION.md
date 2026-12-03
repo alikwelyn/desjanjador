@@ -101,7 +101,7 @@ Fontes de diagnóstico:
 | `%ProgramData%\desjanjador\logs\audit.jsonl` | auditoria JSONL (transições, IPC, rollback, update) com rotação |
 | `%ProgramData%\desjanjador\logs\fio-service.log` | log técnico do serviço (tracing) |
 | `--healthcheck --json` | estado, RTT, rotas, contadores, última checagem de atualização |
-| webhook do projeto | relatório sob demanda (`--report` / botão) e automático em erro |
+| relatório local | `desjanjador.exe --report` grava `reports/desjanjador-report.json`; nada sai da máquina |`n| webhook (opcional) | só com `--webhook` ou `[telemetry] endpoint`; sem identidade por padrão |
 
 Telemetria: **desligada por padrão** e sem hostname/usuário. Quando ligada, vai só para o webhook do próprio dono, sanitizada, com fila local; desliga em
 `[telemetry] enabled = false` (ou só o automático com `send_on_error`/`send_on_update`).

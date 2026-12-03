@@ -18,15 +18,11 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 if (-not $Webhook) {
-    # Decodifica o endpoint compilado (XOR 0x5A em hex, 4 blocos).
-    $src = Get-Content 'crates/fio-core/src/config.rs' -Raw
-    $hex = ([regex]::Matches($src, '"([0-9a-f]{40,})"') | ForEach-Object { $_.Groups[1].Value }) -join ''
-    $bytes = for ($i = 0; $i -lt $hex.Length; $i += 2) {
-        [Convert]::ToByte($hex.Substring($i, 2), 16) -bxor 0x5A
-    }
-    $Webhook = [System.Text.Encoding]::UTF8.GetString([byte[]]$bytes)
+    # Não existe endpoint compilado no binário (removido por segurança: token
+    # embutido é extraível de qualquer build distribuída). Configure o seu:
+    #   $env:DESJANJADOR_REPORT_WEBHOOK = "https://discord.com/api/webhooks/..."
+    throw 'defina DESJANJADOR_REPORT_WEBHOOK (ou -Webhook) para enviar o relatório'
 }
-if (-not $Webhook) { throw 'webhook não configurado' }
 
 # ---------------------------------------------------------------------------
 # Coleta de fatos

@@ -2,6 +2,40 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.1.1] — 2026-12-03 · **beta**
+
+Resposta à revisão: webhook fora do binário, validação local completa e pesquisa de
+roteamento por aplicação aberta com critérios de aceite.
+
+### Segurança (webhook embutido — corrigido)
+
+- **Removido o endpoint compilado** (`default_report_endpoint()` agora devolve vazio). Um
+  token embutido em qualquer build distribuída era extraível e utilizável por terceiros.
+- `--report` passa a **gravar sempre em arquivo local** (`reports/desjanjador-report.json`);
+  envio pela rede só com `[telemetry] endpoint` configurado ou `--webhook <url>`.
+- `scripts/send-report.ps1` exige `DESJANJADOR_REPORT_WEBHOOK` (não decodifica mais
+  constante do código).
+
+### Validação de produção (`verify-production.ps1` reescrito)
+
+- Relatório **local** por padrão, sem PII (hostname/usuário/IP público/chaves) e sem webhook;
+  envio opcional com `-Webhook`.
+- Mede: RTT/jitter/perda de controle e do bare metal, handshake real, TX/RX, adaptador,
+  memória privada e working set de UI+serviço, CPU em repouso, estado do driver, rotas e DNS
+  antes/durante/depois, restauração, reinício do serviço, healthcheck, throughgput opcional
+  via iperf3.
+- Recusa declarar sucesso com motor simulado (`dry_run`) — mock não é validação.
+- 20 verificações com prioridade P0/P1/P2; exit 0 só com todos os P0 ok.
+
+### Pesquisa de roteamento por aplicação
+
+- `docs/RESEARCH-APP-ROUTING.md`: fatos verificados na documentação oficial do WinDivert
+  (camadas, PID indisponível em NETWORK/NETWORK_FORWARD, PID em FLOW/SOCKET, driver oficial
+  pré-assinado, licença LGPLv3/GPLv2), arquitetura candidata, limitações e critérios de aceite.
+- `crates/fio-network/src/app_routing.rs`: sonda de disponibilidade (DLL+driver, tamanho,
+  diagnóstico honesto de indisponível) e `FlowRegistry` (PID → 5-tuple com limite/TTL),
+  com testes unitários. **Nenhuma captura de pacotes**: regra por `executable` continua
+  `NotSupported` até a PoC passar os critérios.
 ## [1.1.0] — 2026-12-03 · **beta**
 
 Versão de correção de rumo após revisão externa: empacotamento, privacidade e política de

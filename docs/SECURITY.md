@@ -69,7 +69,21 @@ o estado vai para `Error` com motivo auditado, em vez de fingir `Disconnected`.
 unitário que injeta uma chave WireGuard real em log e exige que o payload final não a
 contenha. O relatório inclui hostname/usuário do dono da máquina — é o webhook dele.
 
-## 5. O que NÃO está protegido (limitações declaradas)
+## 5. Telemetria: sem endpoint embutido
+
+A versão 1.1.1 removeu o **webhook compilado** do binário. Antes existia uma URL ofuscada
+em `fio-core`; quem extraísse os bytes de um instalador distribuído poderia postar no
+webhook do projeto. Hoje:
+
+- `default_report_endpoint()` devolve vazio e não há token no binário;
+- `[telemetry] enabled = false` e `include_identity = false` por padrão;
+- `desjanjador.exe --report` **grava primeiro em arquivo local**
+  (`reports/desjanjador-report.json`) e só envia pela rede se houver `[telemetry] endpoint`
+  configurado ou `--webhook <url>` explícito;
+- hostname, usuário, caminho/SHA do executável e inventário de hardware só entram com
+  `include_identity = true` / `include_system_info = true`.
+
+## 6. O que NÃO está protegido (limitações declaradas)
 
 - **Administrador local**: com `SeDebugPrivilege` é possível ler memória do serviço e
   extrair a chave durante a conexão. Só um enclave/TPM resolveria, e não é o escopo.

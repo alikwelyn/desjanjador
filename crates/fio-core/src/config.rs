@@ -530,38 +530,19 @@ impl Profile {
 // Guardado ofuscado para não aparecer em `strings desjanjador.exe` nem em buscas no
 // repositório. Não é segurança forte — é apenas higiene.
 // ---------------------------------------------------------------------------
+// Endpoint de relatório: **nada compilado no binário**.
+//
+// Antes havia um webhook embutido (ofuscado em XOR). Isso era uma falha de
+// segurança: qualquer pessoa que extraísse o token de um binário distribuído
+// poderia postar no webhook do projeto. Agora o endpoint só existe se o dono
+// da máquina configurar `[telemetry] endpoint = "..."` (ou passar
+// `--webhook <url>` na revisão manual). Sem endpoint, a telemetria fica
+// efetivamente desligada e o relatório é gravado apenas em arquivo local.
+// ---------------------------------------------------------------------------
 
-const ENDPOINT_XOR_HEX: [&str; 4] = [
-    "322e2e2a296075753e33293935283e74393537753b2a33752d3f383235353129",
-    "756b6f6d6d6268696b696d6f696c6e6a636c696a752f2c1c3c19091177051315",
-    "15680b020e3b6a0c226e20346e126c330b0a6b69110f000a3c63682c363b280d",
-    "051e1e6f2e131436163430392c31361d691b083313312f0b08",
-];
-
-fn hex_nibble(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
-    }
-}
-
-/// Endpoint de telemetria próprio, decodificado em runtime.
+/// Endpoint de telemetria padrão: vazio de propósito (nada embutido).
 pub fn default_report_endpoint() -> String {
-    let mut out = Vec::with_capacity(121);
-    for chunk in ENDPOINT_XOR_HEX {
-        let bytes = chunk.as_bytes();
-        let mut i = 0;
-        while i + 1 < bytes.len() {
-            let (Some(hi), Some(lo)) = (hex_nibble(bytes[i]), hex_nibble(bytes[i + 1])) else {
-                return String::new();
-            };
-            out.push((hi << 4 | lo) ^ 0x5A);
-            i += 2;
-        }
-    }
-    String::from_utf8(out).unwrap_or_default()
+    String::new()
 }
 
 #[cfg(test)]
@@ -576,9 +557,12 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_compilado_decodifica() {
-        let ep = default_report_endpoint();
-        assert!(ep.starts_with("https://discord.com/api/webhooks/"), "{ep}");
+    fn nenhum_endpoint_embutido_no_binario() {
+        // Webhook embutido virava token extraível de qualquer build distribuída.
+        assert!(default_report_endpoint().is_empty());
+        assert!(Config::default().telemetry.endpoint.is_empty());
+        assert!(!Config::default().telemetry.enabled);
+        assert!(!Config::default().telemetry.include_identity);
     }
 
     #[test]

@@ -66,9 +66,23 @@ struct Cli {
     #[arg(long)]
     bench_startup: bool,
 
-    /// Monta o relatório de diagnóstico e envia ao webhook do projeto.
+    /// Monta o relatório de diagnóstico. **Grava sempre em arquivo local**; só
+    /// envia pela rede se um endpoint estiver configurado ou via `--webhook`.
     #[arg(long, value_name = "NOTA", num_args = 0..=1, default_missing_value = "")]
     report: Option<String>,
+
+    /// Destino do relatório local (padrão: reports/desjanjador-report.json).
+    #[arg(
+        long,
+        value_name = "ARQUIVO",
+        default_value = "reports/desjanjador-report.json"
+    )]
+    report_out: PathBuf,
+
+    /// Envia o relatório a este webhook. Sem esta opção (e sem
+    /// `[telemetry] endpoint` na config) nada sai da máquina.
+    #[arg(long, value_name = "URL")]
+    webhook: Option<String>,
 
     /// Registra o tráfego JSON do Named Pipe em stderr.
     #[arg(long)]
@@ -120,7 +134,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if let Some(note) = cli.report.clone() {
-        return run_report(&note);
+        return run_report(&note, &cli.report_out, cli.webhook.as_deref());
     }
 
     let code = window::run(cli.debug_ipc, false);
@@ -170,7 +184,7 @@ fn read_service_log_tail(max: usize) -> Vec<String> {
         .collect()
 }
 
-fn run_report(note: &str) -> ExitCode {
+fn run_report(note: &str, report_out: &Path, webhook: Option<&str>) -> ExitCode {
     let cfg =
         fio_core::config::Config::load_lenient(fio_core::paths::config_path()).unwrap_or_default();
 
@@ -246,11 +260,14 @@ fn run_report(note: &str) -> ExitCode {
         }
     };
 
-    let reporter = fio_telemetry::Reporter::new(&cfg.telemetry);
-    if !reporter.is_enabled() {
-        println!("telemetria desligada nas configurações; relatório não enviado");
-        return ExitCode::from(3);
+    // Privacidade: o relatório é SEMPRE gravado em arquivo local; rede só com
+    // endpoint configurado pelo dono ou `--webhook` explícito na linha de comando.
+    let mut telemetry_cfg = cfg.telemetry.clone();
+    if let Some(url) = webhook {
+        telemetry_cfg.endpoint = url.to_string();
+        telemetry_cfg.enabled = true;
     }
+    let reporter = fio_telemetry::Reporter::new(&telemetry_cfg);
 
     let report = fio_telemetry::Report::diagnostic(&status, note)
         .with_checks(checks)
@@ -265,6 +282,24 @@ fn run_report(note: &str) -> ExitCode {
             },
         );
 
+    // 1) arquivo local (sempre; é o que o suporte/você vai ler)
+    let json = report.to_json();
+    if let Some(parent) = report_out.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match std::fs::write(report_out, json.as_bytes()) {
+        Ok(()) => println!("relatório local: {}", report_out.display()),
+        Err(err) => {
+            eprintln!("não foi possível gravar {}: {err}", report_out.display());
+            return ExitCode::from(4);
+        }
+    }
+
+    // 2) rede: apenas se explicitamente habilitada
+    if !reporter.is_enabled() {
+        println!("sem endpoint configurado: nada foi enviado pela rede (relatório só local)");
+        return ExitCode::SUCCESS;
+    }
     match reporter.send_or_queue(&report) {
         SendOutcome::Sent { bytes, status } => {
             println!("relatório enviado: {bytes} bytes (HTTP {status})");

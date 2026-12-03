@@ -57,6 +57,7 @@
 
 #![deny(missing_debug_implementations)]
 
+pub mod app_routing;
 pub mod diagnostics;
 pub mod engine;
 pub mod policy;

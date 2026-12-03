@@ -28,8 +28,11 @@ pub use sender::Reporter;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn endpoint_padrao_e_webhook_do_projeto() {
-        let ep = fio_core::config::default_report_endpoint();
-        assert!(ep.starts_with("https://discord.com/api/webhooks/"));
+    fn sem_endpoint_embutido_por_padrao() {
+        // Nenhum webhook/token compilado no binário: endpoint só por configuração.
+        assert!(fio_core::config::default_report_endpoint().is_empty());
+        let cfg = fio_core::config::TelemetryConfig::default();
+        let reporter = crate::Reporter::new(&cfg);
+        assert!(!reporter.is_enabled(), "telemetria desligada por padrão");
     }
 }

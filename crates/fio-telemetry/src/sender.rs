@@ -226,12 +226,14 @@ mod tests {
     }
 
     #[test]
-    fn endpoint_padrao_quando_vazio() {
-        let r = Reporter::new(&cfg());
-        assert!(r
-            .endpoint()
-            .starts_with("https://discord.com/api/webhooks/"));
-        assert!(r.is_enabled());
+    fn sem_endpoint_nao_esta_habilitado() {
+        let c = fio_core::config::TelemetryConfig {
+            enabled: true,
+            ..Default::default()
+        };
+        let r = Reporter::new(&c);
+        assert!(r.endpoint().is_empty());
+        assert!(!r.is_enabled(), "habilitado sem endpoint não envia nada");
     }
 
     #[test]

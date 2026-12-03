@@ -39,8 +39,13 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build release
         run: cargo build --release --workspace --locked
-      - name: Empacotar
+      - name: Baixar wireguard.dll oficial (WireGuardNT, hash pinado)
         shell: pwsh
+        run: ./scripts/fetch-wireguard.ps1
+      - name: Empacotar (release autocontida, falha sem a DLL)
+        shell: pwsh
+        env:
+          DESJANJADOR_RELEASE: "1"
         run: ./scripts/package-dist.ps1 -Version $env:APP_VERSION
       - uses: actions/upload-artifact@v4
         with:

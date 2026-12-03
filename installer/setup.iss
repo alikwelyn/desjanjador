@@ -72,7 +72,7 @@
 ; build local sem /D. O guard `#ifndef` é obrigatório: sem ele o ISCC recusa o
 ; /D com "redefinition of MyAppVersion".
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.0"
+  #define MyAppVersion "0.2.1"
 #endif
 
 ; GUID estável: NUNCA mude, senão o Windows trata como outro produto e não

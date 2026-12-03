@@ -7,6 +7,9 @@
 > implementa criptografia própria e **não** promete latência baixa: a latência depende da
 > rota física até o seu servidor.
 
+**Autocontido:** o instalador já traz os executáveis **e** a `wireguard.dll` oficial (WireGuardNT), que instala o driver na primeira conexão — não é preciso baixar WireGuard GUI, cliente WireGuard, Node.js, Proton VPN ou qualquer componente extra. O zip portátil tem o mesmo conteúdo.
+
+
 **Nomenclatura:** o aplicativo, o serviço, o instalador e as pastas de dados usam
 `desjanjador`. Os crates internos do workspace mantêm o prefixo histórico `fio-*`
 (`fio-core`, `fio-network`, …) — é só nome de pacote, nada muda no comportamento.

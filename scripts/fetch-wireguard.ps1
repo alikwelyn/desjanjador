@@ -1,69 +1,107 @@
-# Baixa a wireguard.dll oficial (embeddable-dll-service) a partir do MSI da
-# WireGuard para Windows, SEM exigir administrador (msiexec /a = administrative
-# install, que apenas extrai os arquivos).
+# Baixa a `wireguard.dll` oficial (WireGuardNT, amd64) e a deixa pronta para o
+# instalador — sem administrador e sem instalar o cliente WireGuard.
 #
-# Uso: ./scripts/fetch-wireguard.ps1 [-Version 0.5.3]
+# Uso:
+#   ./scripts/fetch-wireguard.ps1                 # baixa e verifica (hash pinado)
+#   ./scripts/fetch-wireguard.ps1 -VerifyOnly     # só confere o que já está em disco
 #
-# Por que não versionamos o binário: a DLL é distribuída sob licença do projeto
-# WireGuard (MIT para o cliente / GPLv2 para partes do driver). Mantê-la fora do
-# repositório evita ambiguidade de licenciamento e mantém o repo auditável.
-# O usuário/administrador decide baixá-la e o instalador a inclui se presente.
+# Fonte oficial: https://download.wireguard.com/wireguard-nt/wireguard-nt-1.1.zip
+# Licença: "Prebuilt Binaries License" do WireGuard LLC (arquivo
+# installer/third-party/WireGuardNT-LICENSE.txt). A redistribuição é permitida
+# quando o binário é distribuído junto de outro software que usa a DLL apenas
+# pela API documentada em `wireguard.h` — é exatamente o caso do desjanjador.
+# O `wireguard.dll` NÃO é versionado no repositório; o pipeline de release roda
+# este script e falha se a DLL não estiver presente/íntegra.
 
 [CmdletBinding()]
 param(
-    [string]$Version = '0.5.3',
-    [string]$OutDir = 'installer/third-party'
+    [string]$OutDir = 'installer/third-party',
+    [string]$Version = '1.1',
+    [switch]$VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$msi = Join-Path $env:TEMP "wireguard-amd64-$Version.msi"
-$url = "https://download.wireguard.com/windows-client/wireguard-amd64-$Version.msi"
+# Hashes pinados da distribuição oficial (mudam só quando a versão muda).
+$ExpectedZipSha256 = 'dceb30a9bc4be48cce0f74160fc88a585a2c2627366e8f846fc6658f9038dace'
+$ExpectedDllSha256 = 'b1b85e072c45d81358be29d94c599dc76652f912be8c0f0a41e2d5d89a6461d3'
 
-Write-Host "baixando $url"
-try {
-    Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing -TimeoutSec 120
-} catch {
-    throw "falha ao baixar o MSI oficial ($($_.Exception.Message)). Baixe manualmente em https://www.wireguard.com/install/ e copie wireguard.dll para $OutDir"
+$dllPath = Join-Path $OutDir 'wireguard.dll'
+$licensePath = Join-Path $OutDir 'WireGuardNT-LICENSE.txt'
+$headerPath = Join-Path $OutDir 'wireguard.h'
+
+function Test-Assets {
+    if (-not (Test-Path $dllPath)) { return "wireguard.dll ausente em $OutDir" }
+    $hash = (Get-FileHash $dllPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($hash -ne $ExpectedDllSha256) { return "wireguard.dll com sha256 inesperado: $hash" }
+    if (-not (Test-Path $licensePath)) { return 'WireGuardNT-LICENSE.txt ausente (obrigatório para redistribuir)' }
+    $bytes = [System.IO.File]::ReadAllBytes($dllPath)
+    $peOff = [BitConverter]::ToInt32($bytes, 0x3C)
+    $machine = [BitConverter]::ToUInt16($bytes, $peOff + 4)
+    if ($machine -ne 0x8664) { return ("wireguard.dll não é amd64 (machine 0x{0:X4})" -f $machine) }
+    foreach ($fn in 'WireGuardCreateAdapter', 'WireGuardSetConfiguration', 'WireGuardSetAdapterState') {
+        $text = [System.Text.Encoding]::ASCII.GetString($bytes)
+        if (-not $text.Contains($fn)) { return "export ausente na DLL: $fn" }
+    }
+    return $null
 }
 
-$extract = Join-Path $env:TEMP "fio-wg-extract"
+if ($VerifyOnly) {
+    $problem = Test-Assets
+    if ($problem) { Write-Error $problem; exit 1 }
+    Write-Host "wireguard.dll íntegra ($ExpectedDllSha256)"
+    exit 0
+}
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$zip = Join-Path $env:TEMP "wireguard-nt-$Version.zip"
+$url = "https://download.wireguard.com/wireguard-nt/wireguard-nt-$Version.zip"
+
+Write-Host "baixando $url"
+Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 180
+
+$zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($zipHash -ne $ExpectedZipSha256) {
+    throw "sha256 do zip não confere (esperado $ExpectedZipSha256, obtido $zipHash). Não continue: a origem mudou."
+}
+
+$extract = Join-Path $env:TEMP "wgdll-nt-$Version"
 if (Test-Path $extract) { Remove-Item -Recurse -Force $extract }
-New-Item -ItemType Directory -Force -Path $extract | Out-Null
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $extract)
 
-Write-Host "extraindo MSI (administrative install, sem elevação)"
-$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/a', "`"$msi`"", '/qn', "TARGETDIR=`"$extract`"") -Wait -PassThru
-if ($p.ExitCode -ne 0) { throw "msiexec retornou $($p.ExitCode)" }
+$src = Get-ChildItem $extract -Recurse -Filter 'wireguard.dll' |
+    Where-Object { $_.FullName -match '\\amd64\\' } |
+    Select-Object -First 1
+if (-not $src) { throw "wireguard.dll amd64 não encontrada no zip oficial" }
 
-$dll = Get-ChildItem $extract -Recurse -Filter 'wireguard.dll' | Select-Object -First 1
-if (-not $dll) { throw "wireguard.dll não encontrada no MSI extraído" }
+Copy-Item $src.FullName $dllPath -Force
+$license = Get-ChildItem $extract -Recurse -Filter 'LICENSE.txt' | Select-Object -First 1
+if ($license) { Copy-Item $license.FullName $licensePath -Force }
+$header = Get-ChildItem $extract -Recurse -Filter 'wireguard.h' | Select-Object -First 1
+if ($header) { Copy-Item $header.FullName $headerPath -Force }
 
-Copy-Item $dll.FullName (Join-Path $OutDir 'wireguard.dll') -Force
-$hash = (Get-FileHash (Join-Path $OutDir 'wireguard.dll') -Algorithm SHA256).Hash.ToLowerInvariant()
-$size = (Get-Item (Join-Path $OutDir 'wireguard.dll')).Length
+$problem = Test-Assets
+if ($problem) { throw $problem }
 
+$size = (Get-Item $dllPath).Length
 @"
-wireguard.dll
-=============
-origem : $url
-versao : $Version
-tamanho: $size bytes
-sha256 : $hash
+wireguard.dll (WireGuardNT $Version, amd64)
+==========================================
+origem    : $url
+sha256 zip: $ExpectedZipSha256
+sha256 dll: $ExpectedDllSha256
+tamanho   : $size bytes
+licença   : WireGuardNT-LICENSE.txt (Prebuilt Binaries License, WireGuard LLC)
+header    : wireguard.h (API pública usada pelo desjanjador)
 
-Configure no config.toml:
+O desjanjador carrega a DLL do próprio diretório de instalação
+(LoadLibraryExW com LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|SYSTEM32), confere o
+SHA-256 configurado em [engine] dll_sha256 e usa apenas as funções públicas do
+header. Nada de reverse engineering, patch de driver ou modificação do binário.
+"@ | Set-Content (Join-Path $OutDir 'wireguard.dll.txt') -Encoding UTF8
 
-[engine]
-kind = "wireguard"
-dll_path = "wireguard.dll"
-dll_sha256 = "$hash"
-
-Nota: o desjanjador carrega a DLL apenas do diretório de instalação (ou caminho
-absoluto explícito), com verificação de SHA-256 antes de chamar qualquer
-função. Nenhuma modificação é feita no driver ou no cliente oficial.
-"@ | Set-Content -Path (Join-Path $OutDir 'wireguard.dll.txt') -Encoding UTF8
-
-Write-Host "ok: $OutDir\wireguard.dll ($size bytes)"
-Write-Host "sha256: $hash"
+Write-Host "ok: $dllPath ($([math]::Round($size/1KB,1)) KB)"
+Write-Host "sha256: $ExpectedDllSha256"

@@ -179,6 +179,7 @@ pub enum RoutingMode {
     #[default]
     Direct,
     /// Todo o tráfego IPv4/IPv6 passa pelo túnel.
+    #[serde(alias = "full-tunnel")]
     FullTunnel,
     /// Somente as regras ativas passam pelo túnel.
     Selective,
@@ -342,6 +343,10 @@ pub enum EngineKind {
     #[default]
     Auto,
     /// WireGuard real, falha se a DLL não estiver disponível.
+    ///
+    /// O nome canônico no TOML é `wireguard`; `wire_guard` (como o
+    /// `rename_all` geraria) continua aceito para não quebrar config antiga.
+    #[serde(rename = "wireguard", alias = "wire_guard")]
     WireGuard,
     /// Motor simulado: não altera a rede. Usado em PoC, testes e CI.
     Mock,

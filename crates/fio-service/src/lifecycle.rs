@@ -218,11 +218,10 @@ impl Lifecycle {
         );
         let gate = UpdateGate::load(&paths.update_status);
 
-        let adapter = config
-            .profile
-            .as_ref()
-            .map(|p| p.id.clone())
-            .unwrap_or_else(|| config.engine.adapter_name.clone());
+        // O nome do adaptador vem SEMPRE de `engine.adapter_name`: a política
+        // de rotas é construída com esse nome e o connect precisa usar o
+        // mesmo valor (usar o id do perfil quebrava a validação do plano).
+        let adapter = config.engine.adapter_name.clone();
 
         // Motor simulado não pode receber tráfego: usar rota/política falsas é
         // obrigatório para não alterar a tabela de rotas real do usuário.
@@ -556,7 +555,9 @@ impl Lifecycle {
             }
         }
         let private_key = inner.secrets.get(&profile.secret_ref)?;
-        let spec = EngineSpec::from_profile(&profile, private_key.as_slice())?;
+        let mut spec = EngineSpec::from_profile(&profile, private_key.as_slice())?;
+        // Alinha o adaptador criado com o nome que a política usa.
+        spec.adapter_name = inner.config.engine.adapter_name.clone();
         let request = PolicyRequest::from_config(&inner.config, spec.adapter_name.clone());
 
         // 4) Preparing + snapshot do estado ANTES de tocar na rede.
@@ -1464,9 +1465,16 @@ fn load_config(path: &std::path::Path) -> Config {
     match Config::load(path) {
         Ok(config) => config,
         Err(err) => {
+            let detail = fio_core::sanitize::clean(&err.to_string());
+            tracing::warn!(erro = %detail, "configuração inválida; usando o padrão em memória");
+            // Um config ilegível não pode ser sobrescrito em silêncio (o usuário
+            // perderia telemetria/engine escolhidos). Guardamos o arquivo para
+            // diagnóstico e o serviço sobe com os padrões.
+            let backup = path.with_extension("invalid.toml");
+            let _ = std::fs::rename(path, &backup);
             tracing::warn!(
-                erro = %fio_core::sanitize::clean(&err.to_string()),
-                "configuração inválida; usando o padrão em memória"
+                arquivo = %backup.display(),
+                "configuração inválida preservada para diagnóstico"
             );
             Config::default()
         }

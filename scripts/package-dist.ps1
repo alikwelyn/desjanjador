@@ -29,13 +29,21 @@ foreach ($exe in $required) {
     Copy-Item $src $dest
 }
 
-# wireguard.dll oficial (opcional; não é versionado no repositório).
+# wireguard.dll oficial (WireGuardNT). Não é versionada no repositório: o
+# pipeline roda scripts/fetch-wireguard.ps1 (hash pinado) antes de empacotar.
+# Sem ela o pacote ainda funciona em modo simulado, mas é um release incompleto.
 $wg = Join-Path 'installer' 'third-party\wireguard.dll'
 if (Test-Path $wg) {
     Copy-Item $wg $dest
-    Write-Host "wireguard.dll incluída (SHA-256 $((Get-FileHash $wg -Algorithm SHA256).Hash))"
+    foreach ($extra in @('WireGuardNT-LICENSE.txt', 'wireguard.dll.txt', 'wireguard.h')) {
+        $p = Join-Path 'installer' ('third-party\' + $extra)
+        if (Test-Path $p) { Copy-Item $p (Join-Path $dest 'licenses') }
+    }
+    Write-Host "wireguard.dll incluída (SHA-256 $((Get-FileHash $wg -Algorithm SHA256).Hash.ToLower()))"
+} elseif ($env:DESJANJADOR_RELEASE -eq '1') {
+    throw "wireguard.dll ausente: release autocontida exige o transporte real (rode scripts/fetch-wireguard.ps1)"
 } else {
-    Write-Warning "wireguard.dll ausente em installer/third-party: o pacote sairá sem o transporte real."
+    Write-Warning "wireguard.dll ausente: pacote local sai sem o transporte real."
 }
 
 foreach ($md in @('README.md', 'THIRD_PARTY_NOTICES.md')) {

@@ -2,6 +2,34 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [0.2.1] — 2026-12-03
+
+### Adicionado
+
+- **Instalador e zip autocontidos de verdade**: a `wireguard.dll` oficial (WireGuardNT 1.1,
+  amd64, SHA-256 `b1b85e07…61d3`) passa a ser embutida no pacote, com a licença oficial em
+  `licenses/WireGuardNT-LICENSE.txt`. Com isso o transporte real funciona sem baixar nada
+  além do próprio instalador — o driver é instalado pela DLL na primeira conexão.
+- `scripts/fetch-wireguard.ps1` reescrito para a distribuição oficial WireGuardNT
+  (hash do zip e da DLL pinados) com `-VerifyOnly` para auditar o que está em disco.
+- Pipeline de release baixa e verifica a DLL antes de empacotar e **falha** se ela não
+  estiver íntegra (`DESJANJADOR_RELEASE=1`).
+
+### Corrigido
+
+- `kind = "wireguard"` no `config.toml` era rejeitado (o `rename_all` gerava
+  `wire_guard`) e a config inteira caía para os padrões em silêncio — inclusive
+  reativando a telemetria. Agora `wireguard` é o nome canônico (`wire_guard`
+  continua aceito) e uma config inválida é preservada como `config.invalid.toml`
+  em vez de ser sobrescrita.
+- Nome do adaptador inconsistente entre o motor e a política de rotas quando o
+  perfil era importado depois de o serviço subir (falha `policy_failure`).
+  Motor e política usam o mesmo `[engine] adapter_name`.
+- `routing.mode = "full-tunnel"` (com hífen) passou a ser aceito como alias.
+
+### Alterado
+
+- Tamanho do pacote sobe ~1,3 MB (DLL embutida): instalador ~4,5 MB, zip ~4,8 MB.
 ## [0.2.0] — 2026-12-03
 
 ### Alterado

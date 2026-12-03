@@ -1,26 +1,26 @@
 {
   "schema": 1,
   "product": "desjanjador",
-  "version": "0.2.0",
-  "min_supported": "0.2.0",
+  "version": "0.2.1",
+  "min_supported": "0.2.1",
   "channel": "stable",
-  "released_at": "2026-12-03T02:00:16Z",
-  "notes": "desjanjador 0.2.0 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
-  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.0",
+  "released_at": "2026-12-03T02:23:33Z",
+  "notes": "desjanjador 0.2.1 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
+  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.1",
   "mandatory": false,
   "assets": [
     {
       "name": "Desjanjador-Setup-x64.exe",
-      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.0/Desjanjador-Setup-x64.exe",
-      "sha256": "df3dc54faef3c727f9d1bef1b507f7d3b64e1e716476ca327462a3ffbe342509",
-      "size": 3234554,
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.1/Desjanjador-Setup-x64.exe",
+      "sha256": "9c739330f579820c09e0db80efce8ebe001095bfd7c8000a57d403ec0d9c88f3",
+      "size": 3617024,
       "kind": "installer"
     },
     {
-      "name": "desjanjador-0.2.0-x64.zip",
-      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.0/desjanjador-0.2.0-x64.zip",
-      "sha256": "da1b33df31068af873bd44d7c792f9374cceda8ac4ec53c43ac0c1e6530a2418",
-      "size": 3272923,
+      "name": "desjanjador-0.2.1-x64.zip",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.1/desjanjador-0.2.1-x64.zip",
+      "sha256": "c3214e74a151a46192a35474c7cfe26fb88b6f40ad27e06032f153ca8f4b36a2",
+      "size": 4148230,
       "kind": "portable"
     }
   ]

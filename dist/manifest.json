@@ -4,11 +4,18 @@
   "version": "0.1.0",
   "min_supported": "0.1.0",
   "channel": "stable",
-  "released_at": "2026-12-03T00:42:21Z",
+  "released_at": "2026-12-03T00:58:49Z",
   "notes": "Fio 0.1.0 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
   "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.1.0",
   "mandatory": false,
   "assets": [
+    {
+      "name": "Fio-Setup-x64.exe",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/Fio-Setup-x64.exe",
+      "sha256": "3eb03ee3c8eec73678ed9e31109144671ad8938e91a120ecb7ed99ec11fab362",
+      "size": 3298128,
+      "kind": "installer"
+    },
     {
       "name": "fio-0.1.0-x64.zip",
       "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/fio-0.1.0-x64.zip",

@@ -119,6 +119,9 @@ PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ; Compressão máxima mantendo a instalação rápida.
 Compression=lzma2/ultra64
+; Saída no diretório que o pipeline publica: dist\Fio-Setup-x64.exe
+OutputDir=..\dist
+OutputBaseFilename=Fio-Setup-x64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 ; Instalação por usuário desabilitada (serviço é por máquina).
@@ -258,7 +261,7 @@ const
 #endif
 
 var
-  ; Detectado em InitializeSetup para poder avisar antes de copiar arquivos.
+  { Detectado em InitializeSetup para poder avisar antes de copiar arquivos. }
   WireGuardDllMissing: Boolean;
   ProfileAlreadyExists: Boolean;
 

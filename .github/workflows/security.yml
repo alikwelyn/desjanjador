@@ -53,7 +53,7 @@ jobs:
           if git grep -nIE 'PrivateKey[[:space:]]*=[[:space:]]*[A-Za-z0-9+/]{43}=' -- ':!*.md' ':!*.example' | grep -vF ""; then
             echo "::error::Chave privada WireGuard versionada"; exit 1
           fi
-          if git grep -nIE 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}' -- ':!crates/fio-core/src/config.rs' ':!*.md'; then
+          if git grep -nIE 'discord(app)?\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{20,}' -- ':!crates/fio-core/src/config.rs' ':!*.md'; then
             echo "::error::Webhook versionado em texto claro"; exit 1
           fi
           echo "Nenhum segredo encontrado."

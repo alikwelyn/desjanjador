@@ -63,9 +63,9 @@ Modos de roteamento (`%ProgramData%\desjanjador\config.toml`):
 
 | `routing.mode` | Efeito |
 | --- | --- |
-| `full-tunnel` (**padrão**) | todo o tráfego IPv4 sai pelo relay |
+| `direct` (**padrão**) | nada passa pelo túnel (nenhum fallback silencioso) |
 | `selective` | sai pelo relay só o que casar com as regras `cidr` |
-| `direct` | túnel de pé, nada roteado (medição/saúde) |
+| `full-tunnel` | todo o tráfego IPv4 sai pelo relay (só via escolha explícita) |
 
 ```toml
 [routing]
@@ -103,7 +103,7 @@ Fontes de diagnóstico:
 | `--healthcheck --json` | estado, RTT, rotas, contadores, última checagem de atualização |
 | webhook do projeto | relatório sob demanda (`--report` / botão) e automático em erro |
 
-Telemetria: só para o webhook do próprio dono, sanitizada, com fila local; desliga em
+Telemetria: **desligada por padrão** e sem hostname/usuário. Quando ligada, vai só para o webhook do próprio dono, sanitizada, com fila local; desliga em
 `[telemetry] enabled = false` (ou só o automático com `send_on_error`/`send_on_update`).
 
 ## 5. Atualização

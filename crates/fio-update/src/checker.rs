@@ -52,8 +52,11 @@ impl UpdatePolicy {
 pub struct UpdateDecision {
     pub current: String,
     pub latest: Option<String>,
-    /// Existe versão mais nova (ou abaixo do mínimo suportado)?
+    /// Atualização **obrigatória**: bloqueia o uso. Só quando a versão instalada
+    /// está abaixo de `min_supported` ou o manifesto marca `mandatory = true`.
     pub required: bool,
+    /// Existe versão mais nova, mas a atualização é **opcional** (recomendada).
+    pub recommended: bool,
     pub reason: String,
     pub manifest: Option<Manifest>,
     pub asset: Option<Asset>,
@@ -67,6 +70,7 @@ impl UpdateDecision {
             current: current.to_string(),
             latest: Some(current.to_string()),
             required: false,
+            recommended: false,
             reason: "versão atualizada".into(),
             manifest: None,
             asset: None,
@@ -151,6 +155,7 @@ impl UpdateChecker {
             current: current.to_string(),
             latest: Some(manifest.version.clone()),
             required: false,
+            recommended: false,
             reason: String::new(),
             manifest: Some(manifest.clone()),
             asset: manifest.installer().cloned(),
@@ -183,10 +188,13 @@ impl UpdateChecker {
             }
         }
         if latest_v > current_v {
-            decision.required = true;
-            reasons.push(format!("nova versão disponível: {latest_v}"));
+            // Atualização comum é OPCIONAL (recomendada). Bloqueio de uso fica
+            // restrito a incompatibilidade (min_supported) ou vulnerabilidade
+            // crítica sinalizada com `mandatory = true` no manifesto.
+            decision.recommended = true;
+            reasons.push(format!("nova versão disponível: {latest_v} (opcional)"));
         }
-        if manifest.mandatory && !decision.required {
+        if manifest.mandatory {
             decision.required = true;
             reasons.push("atualização marcada como obrigatória".into());
         }
@@ -329,13 +337,23 @@ mod tests {
     }
 
     #[test]
-    fn versao_maior_exige_atualizacao() {
+    fn versao_maior_e_opcional_por_padrao() {
         let c = UpdateChecker::new(UpdatePolicy::default());
         let d = c.decide(&manifest("0.2.0", "0.1.0"), "0.1.0");
-        assert!(d.required);
-        assert!(d.blocking(), "enforcement hard por padrão");
+        assert!(!d.required, "atualização comum não bloqueia o uso");
+        assert!(d.recommended);
+        assert!(!d.blocking());
         assert_eq!(d.latest.as_deref(), Some("0.2.0"));
         assert!(d.installer_name().is_some());
+    }
+
+    #[test]
+    fn mandatory_bloqueia() {
+        let mut m = manifest("0.2.0", "0.1.0");
+        m.mandatory = true;
+        let c = UpdateChecker::new(UpdatePolicy::default());
+        let d = c.decide(&m, "0.1.0");
+        assert!(d.required && d.blocking(), "mandatory exige atualização");
     }
 
     #[test]
@@ -354,15 +372,17 @@ mod tests {
     }
 
     #[test]
-    fn enforcement_soft_nao_bloqueia() {
+    fn enforcement_soft_nao_bloqueia_nem_em_critico() {
         let policy = UpdatePolicy {
             enforcement: UpdateEnforcement::Soft,
             ..UpdatePolicy::default()
         };
+        let mut m = manifest("9.9.9", "0.1.0");
+        m.mandatory = true;
         let c = UpdateChecker::new(policy);
-        let d = c.decide(&manifest("9.9.9", "0.1.0"), "0.1.0");
+        let d = c.decide(&m, "0.1.0");
         assert!(d.required);
-        assert!(!d.blocking());
+        assert!(!d.blocking(), "soft nunca bloqueia (só desenvolvimento)");
     }
 
     #[test]
@@ -387,9 +407,9 @@ mod tests {
     fn status_para_ui() {
         let c = UpdateChecker::new(UpdatePolicy::default());
         let d = c.decide(&manifest("0.2.0", "0.1.0"), "0.1.0");
-        let s = d.to_status(UpdateStage::Required);
-        assert!(s.required);
-        assert_eq!(s.stage, UpdateStage::Required);
+        let s = d.to_status(UpdateStage::Available);
+        assert!(!s.required, "opcional não marca required");
+        assert_eq!(s.stage, UpdateStage::Available);
         assert_eq!(s.latest.as_deref(), Some("0.2.0"));
         assert!(s.download_url.is_some());
     }

@@ -102,6 +102,34 @@ impl Report {
         self
     }
 
+    /// Remove dados que identificam a máquina/usuário do relatório.
+    ///
+    /// Aplicado por padrão (`include_identity = false`): o relatório continua
+    /// útil para diagnóstico (estado, versão, rotas, RTT) sem carregar
+    /// hostname, usuário nem o caminho do executável.
+    pub fn strip_identity(&mut self) {
+        self.platform.hostname = "[oculto]".to_string();
+        self.platform.username = "[oculto]".to_string();
+        self.platform.exe_path = "[oculto]".to_string();
+        self.platform.exe_sha256 = String::new();
+        for line in self.log_tail.iter_mut() {
+            *line = fio_core::sanitize::redact_path(line);
+        }
+    }
+
+    /// Remove também o inventário de hardware/SO (quando `include_system_info = false`).
+    pub fn strip_system_info(&mut self) {
+        self.platform.os = "oculto".to_string();
+        self.platform.os_build = "oculto".to_string();
+        self.platform.os_display_version = String::new();
+        self.platform.os_edition = String::new();
+        self.platform.cpu = "oculto".to_string();
+        self.platform.cpu_threads = 0;
+        self.platform.ram_total_mb = 0;
+        self.platform.ram_available_mb = 0;
+        self.platform.uptime_secs = 0;
+    }
+
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_else(|_| "{}".into())
     }

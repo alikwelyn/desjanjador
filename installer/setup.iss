@@ -72,7 +72,7 @@
 ; build local sem /D. O guard `#ifndef` é obrigatório: sem ele o ISCC recusa o
 ; /D com "redefinition of MyAppVersion".
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 
 ; GUID estável: NUNCA mude, senão o Windows trata como outro produto e não
@@ -182,7 +182,7 @@ Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\licenses\*"; DestDir: "{app
 Source: "licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 ; Documentação no pacote (docs/*.md, CHANGELOG, inventário de hashes).
-Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+; Documentação de desenvolvimento NÃO é instalada (fica no repositório).
 Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\{#SourceDir}\desjanjador-{#MyAppVersion}\SHA256SUMS.json"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 

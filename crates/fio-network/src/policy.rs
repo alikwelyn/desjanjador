@@ -1442,13 +1442,25 @@ mod tests {
     }
 
     #[test]
-    fn from_config_modo_integral_vira_rota_default() {
-        // O modo padrão é túnel integral: uma única rota 0.0.0.0/0 pelo adapter.
+    fn padrao_e_direct_sem_fallback_silencioso() {
+        // Produção: nada passa pelo túnel até o usuário escolher uma política.
         let config = fio_core::Config::default();
-        assert_eq!(
-            config.routing.mode,
-            fio_core::config::RoutingMode::FullTunnel
+        assert_eq!(config.routing.mode, fio_core::config::RoutingMode::Direct);
+        let req = PolicyRequest::from_config(&config, "desjanjador");
+        assert!(
+            req.rules.is_empty(),
+            "modo direct não pode gerar regra de relay (sem fallback silencioso)"
         );
+        let policy = DestinationRoutesPolicy::new(fake(), "desjanjador");
+        let plan = policy.plan(&req).expect("direct planeja vazio");
+        assert!(plan.rules.is_empty());
+    }
+
+    #[test]
+    fn from_config_modo_integral_vira_rota_default() {
+        // Túnel integral só quando escolhido EXPLICITAMENTE: rota 0.0.0.0/0.
+        let mut config = fio_core::Config::default();
+        config.routing.mode = fio_core::config::RoutingMode::FullTunnel;
         let req = PolicyRequest::from_config(&config, "desjanjador");
         assert_eq!(req.rules.len(), 1);
         match &req.rules[0].scope {

@@ -125,7 +125,7 @@ Modos de `routing.mode` e o que realmente acontece:
 | Modo | Plano gerado | Resultado |
 | --- | --- | --- |
 | `full-tunnel` (**padrão**) | uma rota `0.0.0.0/0` pelo adaptador do túnel | todo o tráfego IPv4 pelo relay |
-| `selective` | uma rota por `cidr` configurado | split tunneling por destino/porta |
+| `selective` | uma rota por `cidr` configurado | split tunneling por destino (CIDR) |
 | `direct` | nenhuma rota | túnel de pé, nada roteado (medição/saúde) |
 
 Regra com `executable` (ex.: `Discord.exe`) **não** é cumprível só com tabela de rotas: o
@@ -143,7 +143,7 @@ direto. Toda escrita na tabela de rotas passa por `RouteOs`, que tem implementa�
 implementação falsa em memória usada nos testes — os testes **não** alteram a máquina.
 
 Limitação declarada: sem WFP, "só o Discord passa pelo relay" não é garantido no nível de
-processo; a PoC entrega seleção por destino/porta e mede o impacto. É exatamente o item
+processo; a PoC entrega seleção por destino (CIDR) e mede o impacto. É exatamente o item
 "Pendente" do veredito.
 
 ### 6.3 Rollback

@@ -67,10 +67,24 @@ impl Reporter {
         &self.queue_path
     }
 
+    /// Aplica as regras de privacidade antes de qualquer envio/fila:
+    /// sem identidade por padrão e sem inventário de hardware se desligado.
+    fn privacy(&self, report: &Report) -> Report {
+        let mut prepared = report.clone();
+        if !self.cfg.include_identity {
+            prepared.strip_identity();
+        }
+        if !self.cfg.include_system_info {
+            prepared.strip_system_info();
+        }
+        prepared
+    }
+
     /// Serializa o payload de webhook (usado em testes e no `--dry-run`).
     pub fn payload(&self, report: &Report) -> FioResult<String> {
+        let safe = self.privacy(report);
         let max = self.cfg.max_report_bytes.clamp(1000, DISCORD_MAX_BYTES);
-        let message = report.to_discord(max);
+        let message = safe.to_discord(max);
         Ok(serde_json::to_string(&message)?)
     }
 
@@ -123,7 +137,7 @@ impl Reporter {
         if let Some(parent) = self.queue_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let line = serde_json::to_string(report)?;
+        let line = serde_json::to_string(&self.privacy(report))?;
         let mut file = std::fs::OpenOptions::new()
             .create(true)
             .append(true)

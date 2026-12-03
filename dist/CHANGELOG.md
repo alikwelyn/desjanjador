@@ -2,6 +2,48 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.1.0] — 2026-12-03 · **beta**
+
+Versão de correção de rumo após revisão externa: empacotamento, privacidade e política de
+atualização. O roteamento por aplicativo (WFP) continua pendente — por isso o rótulo beta.
+
+### Empacotamento (P0)
+
+- **Instalador único como download oficial.** O ZIP portátil e a CLI do servidor saíram da
+  release para usuários finais.
+- O pacote Windows **não leva mais** `desjanjador-server.exe`, `docs/` de desenvolvimento
+  nem `wireguard.h`: só interface, serviço, `wireguard.dll`, licenças e CHANGELOG.
+- **Bug corrigido no `SHA256SUMS.json`**: os caminhos saíam como `janjador-1.0.0/…`
+  (dois caracteres comidos) porque o cálculo usava o destino relativo contra caminho
+  absoluto. Agora os 15 caminhos batem com o conteúdo do pacote.
+- A CLI administrativa do servidor passa a ser obtida no Linux pelo próprio
+  `server/provisioning/install-server.sh` (compila do fonte no bare metal).
+
+### Privacidade (P1)
+
+- **Telemetria desligada por padrão** (`[telemetry] enabled = false`).
+- **Sem identidade por padrão**: hostname, nome de usuário e caminho/SHA do executável só
+  são enviados com `include_identity = true`; sem `include_system_info` o inventário de
+  hardware também é omitido. Relatório manual continua exigindo ação do usuário.
+- Testes garantem que chave privada nunca entra no relatório (mantido).
+
+### Roteamento (P0)
+
+- **Padrão agora é `direct`** (nada passa pelo túnel) — acabou o fallback silencioso para
+  `full-tunnel`. `full-tunnel` e `selective` (por `cidr`) só por escolha explícita.
+- Documentação corrigida: não afirmamos mais que regra por `executable` funciona;
+  `NotSupported` é o comportamento e está descrito em INSTALLATION/ARCHITECTURE/PRODUCTION.
+
+### Atualização (P1)
+
+- **Atualização comum é opcional** (não bloqueia o uso). Bloqueio fica restrito a
+  `min_supported` (incompatibilidade) ou `mandatory = true` (correção crítica).
+- Novo estágio `Available` no status para a UI distinguir opcional de obrigatório.
+
+### Observação
+
+- A release é marcada como **pre-release** e o manifesto vai com `channel = beta`.
+  Clientes estáveis (1.0.0) não são forçados a migrar.
 ## [1.0.0] — 2026-12-03
 
 Primeira versão marcada como **pronta para produção** no escopo declarado (Windows + servidor

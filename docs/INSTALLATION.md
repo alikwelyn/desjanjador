@@ -245,8 +245,12 @@ sudo ./scripts/render-server-config.sh
    O app valida o arquivo, guarda a chave privada no cofre DPAPI e descarta o
    arquivo temporário.
 3. Confira o perfil importado: endpoint, `10.66.0.2/32`, MTU 1420.
-4. Escolha **quais aplicativos** passam pelo túnel (ex.: `Discord.exe`) e conecte.
-   O nome do executável é o que define o roteamento seletivo.
+4. Escolha a **política de roteamento** em `config.toml` e conecte. Hoje existem três
+   modos suportados: `direct` (padrão — nada passa pelo túnel), `full-tunnel` (tudo
+   passa) e `selective` com regras **por destino** (`cidr`). Regra por nome de
+   executável (`Discord.exe`) **não é suportada** nesta versão: a camada de política
+   por aplicativo (WFP) está em pesquisa e a tentativa devolve erro explícito
+   (`NotSupported`) — não há fallback silencioso.
 5. O primeiro handshake pode levar 1–2 s; o ícone muda para "conectado".
 
 O perfil é *full tunnel* (`AllowedIPs = 0.0.0.0/0, ::/0`) de propósito: o desjanjador

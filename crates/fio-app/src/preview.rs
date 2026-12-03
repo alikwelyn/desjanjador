@@ -138,6 +138,7 @@ pub fn preview_update_gate() -> UpdateGate {
         current: fio_core::version::VERSION.to_string(),
         latest: Some("0.2.0".to_string()),
         required: true,
+        recommended: false,
         reason: "nova versão disponível: 0.2.0".to_string(),
         manifest: None,
         asset: None,

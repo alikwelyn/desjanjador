@@ -112,7 +112,8 @@ jobs:
           ./scripts/make-manifest.ps1 `
             -Version "${{ needs.build.outputs.version }}" `
             -Installer "dist/Desjanjador-Setup-x64.exe" `
-            -Zip "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
+            -MinSupported "1.0.0" `
+            -Channel "beta" `
             -Out "dist/manifest.json" `
             -NotesOut "dist/RELEASE_NOTES.md"
       - name: Criar ou atualizar release
@@ -125,17 +126,18 @@ jobs:
           $exists = ($LASTEXITCODE -eq 0)
           if ($exists) {
             Write-Host "Release $tag já existe: atualizando assets (idempotente)."
+            # Release para USUÁRIO FINAL: apenas o instalador + manifesto (o ZIP portátil
+            # e a CLI do servidor deixaram de ser distribuídos para clientes).
             gh release upload $tag `
               "dist/Desjanjador-Setup-x64.exe" `
-              "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
               "dist/manifest.json" `
               --clobber
           } else {
             gh release create $tag `
               "dist/Desjanjador-Setup-x64.exe" `
-              "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
               "dist/manifest.json" `
               --title "desjanjador ${{ needs.build.outputs.version }}" `
+              --prerelease `
               --notes-file dist/RELEASE_NOTES.md
           }
       - name: Publicar manifesto no main (base do auto-update)

@@ -80,10 +80,23 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
         UpdatePolicy::from_config(&UpdateConfig::default())
             .with_manifest_url(manifest_path.to_string_lossy().to_string()),
     );
+    // Política de produção: versão nova sozinha é OPCIONAL (não bloqueia).
     let decision = checker.check().unwrap();
-    assert!(decision.required);
-    assert!(decision.blocking(), "produção usa enforcement hard");
+    assert!(
+        !decision.required,
+        "atualização comum não pode bloquear o uso"
+    );
+    assert!(decision.recommended);
+    assert!(!decision.blocking());
     assert_eq!(decision.latest.as_deref(), Some("99.0.0"));
+
+    // Só bloqueia quando o manifesto marca `mandatory` (correção crítica).
+    let mut obrigatorio = manifest.clone();
+    obrigatorio.mandatory = true;
+    std::fs::write(&manifest_path, serde_json::to_string(&obrigatorio).unwrap()).unwrap();
+    let d_critica = checker.check().unwrap();
+    assert!(d_critica.required && d_critica.blocking());
+    std::fs::write(&manifest_path, serde_json::to_string(&manifest).unwrap()).unwrap();
 
     // Download + verificação.
     let out = checker

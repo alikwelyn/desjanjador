@@ -347,6 +347,8 @@ pub enum UpdateStage {
     Unknown,
     Checking,
     UpToDate,
+    /// Versão mais nova disponível, atualização opcional.
+    Available,
     Required,
     Downloading,
     Downloaded,

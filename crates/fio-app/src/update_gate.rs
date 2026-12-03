@@ -397,6 +397,7 @@ mod tests {
             current: "0.1.0".into(),
             latest: Some("0.2.0".into()),
             required: true,
+            recommended: false,
             reason: "nova versão disponível: 0.2.0".into(),
             manifest: None,
             asset: None,

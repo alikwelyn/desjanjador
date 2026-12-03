@@ -142,12 +142,14 @@ impl Default for UpdateConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TelemetryConfig {
-    /// Desligado por padrão é o ideal, mas o dono pediu relatório de build;
-    /// liga apenas eventos de falha e diagnóstico manual.
+    /// Desligado por padrão (privacidade). O envio automático de erro e o
+    /// diagnóstico manual só saem se o usuário ligar isto explicitamente.
     pub enabled: bool,
     /// Endpoint próprio (webhook). Vazio = usa o padrão compilado.
     pub endpoint: String,
     pub include_system_info: bool,
+    /// Envia hostname, usuário e caminho do executável. Padrão: **não**.
+    pub include_identity: bool,
     pub include_logs: bool,
     pub include_network_samples: bool,
     /// Tamanho máximo do relatório enviado.
@@ -159,9 +161,10 @@ pub struct TelemetryConfig {
 impl Default for TelemetryConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             endpoint: String::new(),
             include_system_info: true,
+            include_identity: false,
             include_logs: true,
             include_network_samples: true,
             max_report_bytes: 3800,
@@ -251,14 +254,16 @@ pub struct RoutingConfig {
 impl Default for RoutingConfig {
     fn default() -> Self {
         Self {
-            // A PoC conecta em túnel integral via tabela de rotas, que é o que o
-            // Windows consegue fazer sem driver. Selective com regras por
-            // aplicativo devolve NotSupported até a camada WFP ser validada.
-            mode: RoutingMode::FullTunnel,
+            // Produção: NADA passa pelo túnel até o usuário escolher uma política
+            // explicitamente. Não há fallback silencioso para túnel integral — um
+            // relay a 200-300 ms pioraria jogos, navegação e o resto da máquina.
+            mode: RoutingMode::Direct,
             kill_switch: false,
             block_dns_leak: true,
             include_lan: true,
             default_action: RouteAction::Direct,
+            // Regras de exemplo: só valem em `mode = "selective"` e só as por
+            // destino (CIDR) são cumpríveis hoje; por executável é pesquisa.
             rules: vec![
                 RouteRule::new("discord-voice", "Discord.exe", RouteAction::Relay, 10),
                 RouteRule::new("discord-ptb", "DiscordPTB.exe", RouteAction::Relay, 20),

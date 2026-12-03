@@ -6,9 +6,9 @@ use fio_core::config::{EngineKind, RouteAction, RouteRule, RoutingConfig, Routin
 #[test]
 fn politica_padrao_roteia_apenas_discord() {
     let r = RoutingConfig::default();
-    // A PoC conecta em túnel integral por rota de destino; as regras por
-    // aplicativo continuam configuradas e valem quando mode = "selective".
-    assert_eq!(r.mode, RoutingMode::FullTunnel);
+    // Produção: padrão é `direct` (nada roteado) — sem fallback silencioso para
+    // túnel integral. Regras por aplicativo só valem em `mode = "selective"`.
+    assert_eq!(r.mode, RoutingMode::Direct);
     assert_eq!(r.action_for("Discord.exe"), RouteAction::Relay);
     assert_eq!(r.action_for("DISCORD.EXE"), RouteAction::Relay);
     assert_eq!(r.action_for("DiscordPTB.exe"), RouteAction::Relay);

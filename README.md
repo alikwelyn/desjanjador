@@ -147,6 +147,12 @@ Sem rede, o app usa o cache local e continua bloqueado se a última checagem exi
 
 ## Estado do projeto
 
+> **1.1.0 é beta.** O roteamento **por aplicativo** (WFP) ainda não está implementado;
+> hoje o seletivo é por destino (CIDR). O túnel real precisa ser validado na sua máquina
+> com `scripts/verify-production.ps1` (administrador).
+
+## Estado do projeto
+
 Verificado nesta build (evidência, não estimativa):
 
 - **387 testes** automatizados verdes (`cargo test --workspace`), `clippy -D warnings` limpo,

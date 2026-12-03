@@ -20,9 +20,10 @@ $dest = Join-Path $stage $name
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dest 'licenses') | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $dest 'docs') | Out-Null
 
-$required = @('desjanjador.exe', 'desjanjador-service.exe', 'desjanjador-server.exe')
+# Pacote do CLIENTE Windows: só o que o usuário precisa executar.
+# A CLI administrativa (desjanjador-server) vai no pacote Linux do servidor.
+$required = @('desjanjador.exe', 'desjanjador-service.exe')
 foreach ($exe in $required) {
     $src = Join-Path (Join-Path $TargetDir $Profile) $exe
     if (-not (Test-Path $src)) { throw "binário ausente: $src (rode cargo build --release)" }
@@ -35,7 +36,7 @@ foreach ($exe in $required) {
 $wg = Join-Path 'installer' 'third-party\wireguard.dll'
 if (Test-Path $wg) {
     Copy-Item $wg $dest
-    foreach ($extra in @('WireGuardNT-LICENSE.txt', 'wireguard.dll.txt', 'wireguard.h')) {
+    foreach ($extra in @('WireGuardNT-LICENSE.txt')) {
         $p = Join-Path 'installer' ('third-party\' + $extra)
         if (Test-Path $p) { Copy-Item $p (Join-Path $dest 'licenses') }
     }
@@ -50,15 +51,17 @@ foreach ($md in @('README.md', 'THIRD_PARTY_NOTICES.md')) {
     if (Test-Path $md) { Copy-Item $md $dest }
 }
 if (Test-Path 'LICENSE') { Copy-Item 'LICENSE' $dest }
-foreach ($doc in Get-ChildItem 'docs' -Filter '*.md' -ErrorAction SilentlyContinue) {
-    Copy-Item $doc.FullName (Join-Path $dest 'docs')
-}
+# Documentação de desenvolvimento fica no repositório: o pacote de runtime
+# leva apenas o CHANGELOG (o instalador referencia README/livros na seção Files).
 if (Test-Path 'dist\CHANGELOG.md') { Copy-Item 'dist\CHANGELOG.md' (Join-Path $dest 'CHANGELOG.md') }
 
 # Inventário com hashes para auditoria do pacote.
+$destFull = (Resolve-Path -LiteralPath $dest).Path
 $inventory = Get-ChildItem -Recurse -File $dest | ForEach-Object {
     [ordered]@{
-        path   = $_.FullName.Substring($dest.Length + 1).Replace('\', '/')
+        # BUG corrigido: `$dest era relativo e `$_.FullName absoluto, o Substring cortava
+        # dois caracteres do nome da pasta ("janjador-…"). Sempre relativo ao caminho absoluto.
+        path   = $_.FullName.Substring($destFull.Length + 1).Replace('\', '/')
         size   = $_.Length
         sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     }

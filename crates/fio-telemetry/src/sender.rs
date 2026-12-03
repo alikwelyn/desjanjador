@@ -43,7 +43,11 @@ impl Reporter {
     }
 
     /// Variante para testes: endpoint e fila explícitos.
-    pub fn with_paths(cfg: &TelemetryConfig, endpoint: &str, queue_path: impl Into<PathBuf>) -> Self {
+    pub fn with_paths(
+        cfg: &TelemetryConfig,
+        endpoint: &str,
+        queue_path: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             cfg: cfg.clone(),
             endpoint: endpoint.to_string(),
@@ -210,7 +214,9 @@ mod tests {
     #[test]
     fn endpoint_padrao_quando_vazio() {
         let r = Reporter::new(&cfg());
-        assert!(r.endpoint().starts_with("https://discord.com/api/webhooks/"));
+        assert!(r
+            .endpoint()
+            .starts_with("https://discord.com/api/webhooks/"));
         assert!(r.is_enabled());
     }
 
@@ -218,7 +224,11 @@ mod tests {
     fn desligado_nao_envia() {
         let mut c = cfg();
         c.enabled = false;
-        let r = Reporter::with_paths(&c, "https://example.invalid/hook", tmpdir("off").join("q.jsonl"));
+        let r = Reporter::with_paths(
+            &c,
+            "https://example.invalid/hook",
+            tmpdir("off").join("q.jsonl"),
+        );
         let report = Report::new(ReportKind::Manual, "teste");
         assert_eq!(r.send(&report).unwrap(), SendOutcome::Disabled);
     }

@@ -73,7 +73,9 @@ impl ImportedProfile {
             let value = value.trim().trim_matches('"');
             match (section.as_str(), key.as_str()) {
                 ("interface", "privatekey") => private_key = value.to_string(),
-                ("interface", "address") => address = value.split(',').next().unwrap_or(value).trim().to_string(),
+                ("interface", "address") => {
+                    address = value.split(',').next().unwrap_or(value).trim().to_string()
+                }
                 ("interface", "dns") => dns = Some(value.to_string()),
                 ("interface", "mtu") => {
                     mtu = value
@@ -90,9 +92,9 @@ impl ImportedProfile {
                 }
                 ("peer", "endpoint") => endpoint = value.to_string(),
                 ("peer", "persistentkeepalive") => {
-                    keepalive = value.parse().map_err(|_| {
-                        FioError::Config("PersistentKeepalive inválido".into())
-                    })?
+                    keepalive = value
+                        .parse()
+                        .map_err(|_| FioError::Config("PersistentKeepalive inválido".into()))?
                 }
                 _ => {}
             }
@@ -119,8 +121,7 @@ impl ImportedProfile {
             .map_err(|e| FioError::Config(format!("PublicKey: {e}")))?;
         validate_endpoint(&self.endpoint)
             .map_err(|e| FioError::Config(format!("Endpoint: {e}")))?;
-        validate_cidr(&self.address)
-            .map_err(|e| FioError::Config(format!("Address: {e}")))?;
+        validate_cidr(&self.address).map_err(|e| FioError::Config(format!("Address: {e}")))?;
         if self.allowed_ips.is_empty() {
             return Err(FioError::Config("AllowedIPs vazio".into()));
         }

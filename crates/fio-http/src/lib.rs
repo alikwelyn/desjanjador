@@ -65,7 +65,12 @@ pub fn get(url: &str, opts: &HttpOptions) -> FioResult<HttpResponse> {
 
 /// POST com corpo `application/json`.
 pub fn post_json(url: &str, body: &str, opts: &HttpOptions) -> FioResult<HttpResponse> {
-    request("POST", url, Some((body.as_bytes(), "application/json")), opts)
+    request(
+        "POST",
+        url,
+        Some((body.as_bytes(), "application/json")),
+        opts,
+    )
 }
 
 /// GET e devolve texto UTF-8 (falha se o status não for 2xx).
@@ -339,7 +344,8 @@ mod winhttp {
             return Err(last_error("WinHttpSendRequest"));
         }
         // SAFETY: handle de request válido.
-        let received = unsafe { WinHttp::WinHttpReceiveResponse(request.raw(), std::ptr::null_mut()) };
+        let received =
+            unsafe { WinHttp::WinHttpReceiveResponse(request.raw(), std::ptr::null_mut()) };
         if received == 0 {
             return Err(last_error("WinHttpReceiveResponse"));
         }

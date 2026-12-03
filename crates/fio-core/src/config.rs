@@ -205,6 +205,11 @@ pub struct RouteRule {
     pub executable: Option<String>,
     /// Caminho absoluto opcional (mais restritivo que o nome).
     pub path: Option<String>,
+    /// Destino CIDR opcional (ex.: `162.159.128.0/18`). É a única forma de o
+    /// roteamento seletivo funcionar só com a tabela de rotas — seleção por
+    /// processo depende da camada WFP (pesquisa).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cidr: Option<String>,
     pub action: RouteAction,
     /// Menor número = maior prioridade.
     pub priority: u8,
@@ -218,6 +223,7 @@ impl RouteRule {
             id: id.to_string(),
             executable: Some(executable.to_string()),
             path: None,
+            cidr: None,
             action,
             priority,
             enabled: true,
@@ -244,7 +250,10 @@ pub struct RoutingConfig {
 impl Default for RoutingConfig {
     fn default() -> Self {
         Self {
-            mode: RoutingMode::Selective,
+            // A PoC conecta em túnel integral via tabela de rotas, que é o que o
+            // Windows consegue fazer sem driver. Selective com regras por
+            // aplicativo devolve NotSupported até a camada WFP ser validada.
+            mode: RoutingMode::FullTunnel,
             kill_switch: false,
             block_dns_leak: true,
             include_lan: true,
@@ -252,7 +261,12 @@ impl Default for RoutingConfig {
             rules: vec![
                 RouteRule::new("discord-voice", "Discord.exe", RouteAction::Relay, 10),
                 RouteRule::new("discord-ptb", "DiscordPTB.exe", RouteAction::Relay, 20),
-                RouteRule::new("discord-canary", "DiscordCanary.exe", RouteAction::Relay, 20),
+                RouteRule::new(
+                    "discord-canary",
+                    "DiscordCanary.exe",
+                    RouteAction::Relay,
+                    20,
+                ),
             ],
         }
     }
@@ -437,11 +451,16 @@ impl Config {
             return Err(FioError::Config("máximo de 256 regras de rota".into()));
         }
         for rule in &self.routing.rules {
-            if rule.executable.is_none() && rule.path.is_none() {
+            if rule.executable.is_none() && rule.path.is_none() && rule.cidr.is_none() {
                 return Err(FioError::Config(format!(
-                    "regra {} não tem executável nem caminho",
+                    "regra {} não tem executável, caminho nem CIDR",
                     rule.id
                 )));
+            }
+            if let Some(cidr) = &rule.cidr {
+                crate::profile::validate_cidr(cidr).map_err(|e| {
+                    FioError::Config(format!("regra {} com CIDR inválido: {e}", rule.id))
+                })?;
             }
         }
         Ok(())
@@ -449,7 +468,12 @@ impl Config {
 
     /// Aplica um perfil importado, devolvendo a chave privada que o chamador
     /// deve gravar no cofre DPAPI (nunca no TOML).
-    pub fn apply_imported(&mut self, imported: &ImportedProfile, id: &str, now_unix: i64) -> String {
+    pub fn apply_imported(
+        &mut self,
+        imported: &ImportedProfile,
+        id: &str,
+        now_unix: i64,
+    ) -> String {
         let secret_ref = Profile::secret_name(id);
         self.profile = Some(imported.to_profile(id, &secret_ref, now_unix));
         secret_ref
@@ -554,6 +578,7 @@ mod tests {
             id: "discord-direct".into(),
             executable: Some("Discord.exe".into()),
             path: None,
+            cidr: None,
             action: RouteAction::Direct,
             priority: 5,
             enabled: true,

@@ -1,0 +1,16 @@
+schema = 1
+
+[update]
+manifest_url = "file:///D:/desjanjador/reports/gate-demo/manifest.json"
+enforcement = "hard"
+check_on_start = true
+
+[telemetry]
+enabled = false
+
+[engine]
+kind = "mock"
+
+[ui]
+close_to_tray = true
+minimize_to_tray = true

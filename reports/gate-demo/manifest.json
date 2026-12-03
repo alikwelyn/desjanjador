@@ -1,0 +1,20 @@
+{
+  "notes": "Correcoes de rota e nova janela de diagnostico.",
+  "version": "0.2.0",
+  "schema": 1,
+  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.0",
+  "assets": [
+    {
+      "kind": "installer",
+      "sha256": "28ec4da8ff4cab0a3e986b47cb3bf22fc1f2b4b399dc44d6347299ed2212044f",
+      "name": "Fio-Setup-x64.exe",
+      "url": "file:///D:/desjanjador/reports/gate-demo/Fio-Setup-x64.exe",
+      "size": 26
+    }
+  ],
+  "mandatory": false,
+  "released_at": "2026-12-03T00:00:00Z",
+  "min_supported": "0.1.0",
+  "product": "fio",
+  "channel": "stable"
+}

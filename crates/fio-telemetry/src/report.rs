@@ -186,7 +186,11 @@ impl Report {
 
         // Embed 1 — identidade e estado.
         let mut summary_fields = vec![
-            field("Versão", format!("{} ({})", self.build.version, self.build.commit), true),
+            field(
+                "Versão",
+                format!("{} ({})", self.build.version, self.build.commit),
+                true,
+            ),
             field("Alvo", self.build.target.clone(), true),
             field("Protocolo IPC", self.build.protocol.to_string(), true),
         ];
@@ -194,10 +198,17 @@ impl Report {
             summary_fields.push(field("Estado", status.state.label_pt(), true));
             summary_fields.push(field("Motivo", status.state_reason.clone(), true));
             summary_fields.push(field("Geração", status.generation.to_string(), true));
-            summary_fields.push(field("Serviço (uptime)", format!("{} s", status.service_uptime_secs), true));
+            summary_fields.push(field(
+                "Serviço (uptime)",
+                format!("{} s", status.service_uptime_secs),
+                true,
+            ));
             summary_fields.push(field(
                 "Conecta/desconecta",
-                format!("{} / {}", status.counters.connects, status.counters.disconnects),
+                format!(
+                    "{} / {}",
+                    status.counters.connects, status.counters.disconnects
+                ),
                 true,
             ));
             summary_fields.push(field(
@@ -209,7 +220,11 @@ impl Report {
         embeds.push(Embed {
             title: Some(self.summary_line()),
             description: Some(if self.note.is_empty() {
-                format!("Relatório `{}` gerado em {}", self.kind.label_pt(), self.generated_unix)
+                format!(
+                    "Relatório `{}` gerado em {}",
+                    self.kind.label_pt(),
+                    self.generated_unix
+                )
             } else {
                 self.note.clone()
             }),
@@ -246,7 +261,12 @@ impl Report {
                 ),
                 field(
                     "Túnel",
-                    if status.engine.tunnel_up { "ativo" } else { "inativo" }.to_string(),
+                    if status.engine.tunnel_up {
+                        "ativo"
+                    } else {
+                        "inativo"
+                    }
+                    .to_string(),
                     true,
                 ),
                 field(
@@ -289,14 +309,21 @@ impl Report {
                     ),
                     field(
                         "Obrigatória",
-                        if upd.required { "sim (bloqueia uso)" } else { "não" }.to_string(),
+                        if upd.required {
+                            "sim (bloqueia uso)"
+                        } else {
+                            "não"
+                        }
+                        .to_string(),
                         true,
                     ),
                     field("Estágio", format!("{:?}", upd.stage), true),
                     field("Enforcement", format!("{:?}", upd.enforcement), true),
                     field(
                         "Última checagem",
-                        upd.checked_unix.map(|u| u.to_string()).unwrap_or_else(|| "—".into()),
+                        upd.checked_unix
+                            .map(|u| u.to_string())
+                            .unwrap_or_else(|| "—".into()),
                         true,
                     ),
                 ],
@@ -312,10 +339,18 @@ impl Report {
             color: COLOR_GRAY,
             fields: vec![
                 field("SO", format!("{} {}", p.os, p.os_build), false),
-                field("Versão/edição", format!("{} · {}", p.os_display_version, p.os_edition), true),
+                field(
+                    "Versão/edição",
+                    format!("{} · {}", p.os_display_version, p.os_edition),
+                    true,
+                ),
                 field("Arquitetura", p.arch.clone(), true),
                 field("Elevação", p.elevated.clone(), true),
-                field("CPU", format!("{} ({} threads)", p.cpu, p.cpu_threads), false),
+                field(
+                    "CPU",
+                    format!("{} ({} threads)", p.cpu, p.cpu_threads),
+                    false,
+                ),
                 field(
                     "RAM",
                     format!("{} MB livres de {} MB", p.ram_available_mb, p.ram_total_mb),
@@ -327,10 +362,18 @@ impl Report {
                     true,
                 ),
                 field("PID", p.process_id.to_string(), true),
-                field("Executável", format!("{} ({} bytes)", p.exe_path, p.exe_size), false),
+                field(
+                    "Executável",
+                    format!("{} ({} bytes)", p.exe_path, p.exe_size),
+                    false,
+                ),
                 field(
                     "SHA-256 do exe",
-                    if p.exe_sha256.is_empty() { "—".into() } else { p.exe_sha256.clone() },
+                    if p.exe_sha256.is_empty() {
+                        "—".into()
+                    } else {
+                        p.exe_sha256.clone()
+                    },
                     false,
                 ),
             ],
@@ -478,7 +521,11 @@ mod tests {
         report = report.with_extra("nota", "x".repeat(600));
         let msg = report.to_discord(DISCORD_MAX_BYTES);
         let json = serde_json::to_string(&msg).unwrap();
-        assert!(json.len() <= DISCORD_MAX_BYTES, "payload tem {} bytes", json.len());
+        assert!(
+            json.len() <= DISCORD_MAX_BYTES,
+            "payload tem {} bytes",
+            json.len()
+        );
         assert!(!msg.embeds.is_empty());
         assert!(msg.embeds.len() <= 10);
     }
@@ -488,7 +535,7 @@ mod tests {
         let mut report = Report::new(ReportKind::Error, "falha");
         report.platform = PlatformFacts::default();
         report = report.with_logs(vec![
-            "PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=".to_string()
+            "PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=".to_string(),
         ]);
         let msg = report.to_discord(DISCORD_MAX_BYTES);
         let json = serde_json::to_string(&msg).unwrap();

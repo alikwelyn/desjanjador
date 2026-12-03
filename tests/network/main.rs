@@ -1,12 +1,14 @@
 //! Testes da camada de rede que NÃO precisam de admin nem tocam na rede real:
 //! decisão de política, validação de endpoint e contrato do manifesto.
 
-use fio_core::config::{EngineKind, RouteAction, RoutingConfig, RoutingMode, RouteRule};
+use fio_core::config::{EngineKind, RouteAction, RouteRule, RoutingConfig, RoutingMode};
 
 #[test]
 fn politica_padrao_roteia_apenas_discord() {
     let r = RoutingConfig::default();
-    assert_eq!(r.mode, RoutingMode::Selective);
+    // A PoC conecta em túnel integral por rota de destino; as regras por
+    // aplicativo continuam configuradas e valem quando mode = "selective".
+    assert_eq!(r.mode, RoutingMode::FullTunnel);
     assert_eq!(r.action_for("Discord.exe"), RouteAction::Relay);
     assert_eq!(r.action_for("DISCORD.EXE"), RouteAction::Relay);
     assert_eq!(r.action_for("DiscordPTB.exe"), RouteAction::Relay);
@@ -30,6 +32,7 @@ fn prioridade_menor_vence() {
         id: "discord-bloqueado".into(),
         executable: Some("Discord.exe".into()),
         path: None,
+        cidr: None,
         action: RouteAction::Block,
         priority: 1,
         enabled: true,
@@ -67,7 +70,10 @@ fn manifesto_de_rede_tem_os_campos_que_o_app_le() {
     let texto = std::fs::read_to_string(path).expect("dist/manifest.json deve existir");
     let mut valor: serde_json::Value = serde_json::from_str(&texto).unwrap();
     for campo in ["schema", "version", "min_supported", "channel", "assets"] {
-        assert!(valor.get(campo).is_some(), "campo {campo} ausente no manifesto");
+        assert!(
+            valor.get(campo).is_some(),
+            "campo {campo} ausente no manifesto"
+        );
     }
     assert!(!valor["assets"].as_array().unwrap().is_empty());
 

@@ -7,9 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{
-    EngineKind, RouteAction, UpdateChannel, UpdateEnforcement,
-};
+use crate::config::{EngineKind, RouteAction, UpdateChannel, UpdateEnforcement};
 use crate::state::ConnectionState;
 
 /// Máximo de bytes de uma linha JSON aceita pelo serviço (anti-DoS).
@@ -34,32 +32,48 @@ pub struct BuildInfo {
 #[serde(tag = "req", rename_all = "snake_case")]
 pub enum Request {
     /// Primeira mensagem: identifica o cliente.
-    Hello { build: BuildInfo, pid: u32 },
+    Hello {
+        build: BuildInfo,
+        pid: u32,
+    },
     Ping,
     /// Estado completo para a tela única.
     Status,
     /// Inicia a conexão (pode ser recusada por atualização obrigatória).
-    Connect { profile_id: Option<String> },
+    Connect {
+        profile_id: Option<String>,
+    },
     Disconnect,
     /// Força a reconciliação/rollback da rede.
     Recover,
     /// Diagnóstico detalhado para o botão "Diagnóstico".
-    Diagnostics { include_logs: bool },
+    Diagnostics {
+        include_logs: bool,
+    },
     /// Consulta (ou força) a checagem de versão.
-    UpdateCheck { force: bool },
+    UpdateCheck {
+        force: bool,
+    },
     /// Baixa, verifica e executa o instalador da versão exigida.
     UpdateApply,
     /// Lê a configuração efetiva (segredos sempre omitidos).
     GetConfig,
     /// Substitui a configuração (validada antes de aplicar).
-    SetConfig { config: Box<crate::Config> },
+    SetConfig {
+        config: Box<crate::Config>,
+    },
     /// Importa um perfil no formato WireGuard e grava o segredo no cofre.
-    ImportProfile { text: String, profile_id: String },
+    ImportProfile {
+        text: String,
+        profile_id: String,
+    },
     /// Exporta o perfil atual como texto WireGuard, com a chave privada.
     /// Requer que o cliente seja o mesmo usuário que importou.
     ExportProfile,
     /// Relatório de telemetria manual (webhook próprio).
-    SendReport { note: String },
+    SendReport {
+        note: String,
+    },
     /// Encerra o serviço (usado pelo instalador/desinstalador).
     Shutdown,
 }
@@ -79,7 +93,9 @@ pub enum Response {
         uptime_secs: u64,
     },
     Status(Box<StatusReport>),
-    StateChanged { event: crate::state::StateEvent },
+    StateChanged {
+        event: crate::state::StateEvent,
+    },
     Diagnostics(Box<DiagnosticsReport>),
     Update(Box<UpdateStatus>),
     Config(Box<ConfigView>),
@@ -88,8 +104,13 @@ pub enum Response {
         /// Texto WireGuard com a chave privada (ou vazio se não autorizado).
         wireguard_text: String,
     },
-    Report { sent: bool, message: String },
-    Accepted { message: String },
+    Report {
+        sent: bool,
+        message: String,
+    },
+    Accepted {
+        message: String,
+    },
     Bye,
 }
 
@@ -154,7 +175,11 @@ impl IpcError {
 
 impl From<crate::errors::FioError> for IpcError {
     fn from(e: crate::errors::FioError) -> Self {
-        let mut err = IpcError::new(e.code(), crate::sanitize::clean(&e.to_string()), e.retryable());
+        let mut err = IpcError::new(
+            e.code(),
+            crate::sanitize::clean(&e.to_string()),
+            e.retryable(),
+        );
         if let crate::errors::FioError::UpdateRequired { required, .. } = e {
             err.required_version = Some(required);
         }

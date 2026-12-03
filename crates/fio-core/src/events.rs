@@ -233,11 +233,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("audit.jsonl");
         let mut w = AuditWriter::new(&path, 1024 * 1024, 3);
-        w.append(AuditEvent::new(EventKind::ServiceStart, "início")
-            .with_state(ConnectionState::Disconnected)
-            .with("pid", "1234"))
+        w.append(
+            AuditEvent::new(EventKind::ServiceStart, "início")
+                .with_state(ConnectionState::Disconnected)
+                .with("pid", "1234"),
+        )
+        .unwrap();
+        w.append(AuditEvent::new(EventKind::ConnectOk, "conectado"))
             .unwrap();
-        w.append(AuditEvent::new(EventKind::ConnectOk, "conectado")).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text.lines().count(), 2);
         let first: AuditEvent = serde_json::from_str(text.lines().next().unwrap()).unwrap();
@@ -253,7 +256,8 @@ mod tests {
         let path = dir.join("audit.jsonl");
         let mut w = AuditWriter::new(&path, 80, 3);
         for i in 0..10 {
-            w.append(AuditEvent::new(EventKind::Custom, format!("evento {i}"))).unwrap();
+            w.append(AuditEvent::new(EventKind::Custom, format!("evento {i}")))
+                .unwrap();
         }
         let rotated = dir.join("audit.jsonl.1");
         assert!(rotated.exists(), "deveria ter rotacionado");

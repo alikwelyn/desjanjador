@@ -151,7 +151,10 @@ pub fn is_valid_transition(from: ConnectionState, to: ConnectionState) -> bool {
         Disconnected => matches!(to, Preparing | UpdateRequired | Error),
         UpdateRequired => matches!(to, Disconnected | Preparing),
         Preparing => matches!(to, Connecting | Recovering | Error | Disconnected),
-        Connecting => matches!(to, Connected | Degraded | Recovering | Error | Disconnecting),
+        Connecting => matches!(
+            to,
+            Connected | Degraded | Recovering | Error | Disconnecting
+        ),
         Connected => matches!(to, Degraded | Disconnecting | Recovering | Error),
         Degraded => matches!(to, Connected | Disconnecting | Recovering | Error),
         Disconnecting => matches!(to, Disconnected | Recovering | Error),
@@ -306,7 +309,12 @@ impl StateMachine {
 
     /// Transição usada apenas pela recuperação: aceita qualquer origem e
     /// registra o motivo, porque o objetivo é sempre sair para um estado seguro.
-    pub fn force(&mut self, to: ConnectionState, reason: impl Into<String>, at_unix: i64) -> StateEvent {
+    pub fn force(
+        &mut self,
+        to: ConnectionState,
+        reason: impl Into<String>,
+        at_unix: i64,
+    ) -> StateEvent {
         let from = self.current;
         let reason = reason.into();
         self.previous = from;
@@ -345,7 +353,12 @@ impl StateMachine {
     }
 
     /// Gera o snapshot a persistir.
-    pub fn snapshot(&self, network_applied: bool, policy_applied: bool, adapter_created: bool) -> StateSnapshot {
+    pub fn snapshot(
+        &self,
+        network_applied: bool,
+        policy_applied: bool,
+        adapter_created: bool,
+    ) -> StateSnapshot {
         StateSnapshot {
             schema: crate::STATE_SCHEMA,
             state: self.current,
@@ -405,14 +418,19 @@ mod tests {
     #[test]
     fn ciclo_completo_incrementa_geracao() {
         let mut sm = StateMachine::new();
-        sm.transition(ConnectionState::Preparing, "connect", 10).unwrap();
-        sm.transition(ConnectionState::Connecting, "engine", 11).unwrap();
-        sm.transition(ConnectionState::Connected, "handshake", 12).unwrap();
+        sm.transition(ConnectionState::Preparing, "connect", 10)
+            .unwrap();
+        sm.transition(ConnectionState::Connecting, "engine", 11)
+            .unwrap();
+        sm.transition(ConnectionState::Connected, "handshake", 12)
+            .unwrap();
         assert_eq!(sm.generation(), 3);
         assert_eq!(sm.state().tray(), TrayState::Connected);
 
-        sm.transition(ConnectionState::Disconnecting, "user", 20).unwrap();
-        sm.transition(ConnectionState::Disconnected, "restored", 21).unwrap();
+        sm.transition(ConnectionState::Disconnecting, "user", 20)
+            .unwrap();
+        sm.transition(ConnectionState::Disconnected, "restored", 21)
+            .unwrap();
         assert_eq!(sm.generation(), 5);
         assert_eq!(sm.state().tray(), TrayState::Disconnected);
     }

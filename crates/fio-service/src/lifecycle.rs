@@ -214,7 +214,10 @@ impl Lifecycle {
             .map(|p| p.id.clone())
             .unwrap_or_else(|| config.engine.adapter_name.clone());
 
-        let os: Arc<dyn RouteOs> = if options.dry_run {
+        // Motor simulado não pode receber tráfego: usar rota/política falsas é
+        // obrigatório para não alterar a tabela de rotas real do usuário.
+        let simulated = options.dry_run || options.engine == EngineKind::Mock;
+        let os: Arc<dyn RouteOs> = if simulated {
             Arc::new(fio_network::FakeRouteOs::new())
         } else {
             Arc::new(WindowsRouteOs::new())
@@ -226,7 +229,7 @@ impl Lifecycle {
             fio_network::build_engine(options.engine, &config.engine, options.install_dir.clone())?
         };
 
-        let policy: Box<dyn fio_network::PolicyEngine> = if options.dry_run {
+        let policy: Box<dyn fio_network::PolicyEngine> = if simulated {
             Box::new(NoopPolicy::new(adapter.clone()))
         } else {
             Box::new(fio_network::DestinationRoutesPolicy::new(
@@ -706,7 +709,7 @@ impl Lifecycle {
                 .clone()
                 .or_else(|| profile.map(|p| p.id.clone())),
             build: fio_core::version::build_info(),
-            dry_run: self.options.dry_run,
+            dry_run: self.options.dry_run || self.options.engine == EngineKind::Mock,
         }
     }
 

@@ -93,7 +93,7 @@ mod win {
         RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, REG_SZ,
     };
     use windows_sys::Win32::System::SystemInformation::{
-        GetComputerNameExW, GetTickCount64, GlobalMemoryStatusEx, ComputerNameDnsHostname,
+        ComputerNameDnsHostname, GetComputerNameExW, GetTickCount64, GlobalMemoryStatusEx,
         MEMORYSTATUSEX,
     };
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
@@ -184,7 +184,8 @@ mod win {
         let mut buf = [0u16; 256];
         let mut size = buf.len() as u32;
         // SAFETY: buffer e tamanho válidos.
-        let ok = unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut size) };
+        let ok =
+            unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut size) };
         if ok != 0 {
             facts.hostname = sanitize::clean(&String::from_utf16_lossy(&buf[..size as usize]));
         }

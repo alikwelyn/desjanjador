@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "last_error": null,
+  "last_decision": {
+    "current": "0.1.0",
+    "latest": "0.2.0",
+    "required": true,
+    "reason": "nova versão disponível: 0.2.0",
+    "manifest": {
+      "schema": 1,
+      "product": "fio",
+      "version": "0.2.0",
+      "min_supported": "0.1.0",
+      "channel": "stable",
+      "released_at": "2026-12-03T00:00:00Z",
+      "notes": "Correcoes de rota e nova janela de diagnostico.",
+      "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.0",
+      "mandatory": false,
+      "assets": [
+        {
+          "name": "Fio-Setup-x64.exe",
+          "url": "file:///D:/desjanjador/reports/gate-demo/Fio-Setup-x64.exe",
+          "sha256": "28ec4da8ff4cab0a3e986b47cb3bf22fc1f2b4b399dc44d6347299ed2212044f",
+          "size": 26,
+          "kind": "installer"
+        }
+      ]
+    },
+    "asset": {
+      "name": "Fio-Setup-x64.exe",
+      "url": "file:///D:/desjanjador/reports/gate-demo/Fio-Setup-x64.exe",
+      "sha256": "28ec4da8ff4cab0a3e986b47cb3bf22fc1f2b4b399dc44d6347299ed2212044f",
+      "size": 26,
+      "kind": "installer"
+    },
+    "enforcement": "hard",
+    "checked_unix": 1796255949
+  }
+}

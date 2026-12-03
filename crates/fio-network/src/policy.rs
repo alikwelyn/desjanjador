@@ -193,25 +193,38 @@ impl PolicyRequest {
             },
             fio_core::config::RouteAction::Block => PolicyAction::Block,
         };
-        request.rules = routing
-            .rules
-            .iter()
-            .filter(|rule| rule.enabled)
-            .map(|rule| {
-                let action = match rule.action {
-                    fio_core::config::RouteAction::Direct => PolicyAction::Direct,
-                    fio_core::config::RouteAction::Relay => PolicyAction::Relay {
-                        adapter: request.adapter.clone(),
-                    },
-                    fio_core::config::RouteAction::Block => PolicyAction::Block,
-                };
-                match (&rule.executable, &rule.path) {
-                    (Some(exe), _) => PolicyRule::app(exe, action),
-                    (None, Some(path)) => PolicyRule::app(path, action),
-                    (None, None) => PolicyRule::all(action),
-                }
-            })
-            .collect();
+        let relay = PolicyAction::Relay {
+            adapter: request.adapter.clone(),
+        };
+        // Regras efetivas dependem do modo (docs/ARCHITECTURE.md §6.2):
+        // a tabela de rotas do Windows só roteia por DESTINO; seleção por
+        // processo exigiria WFP/callout driver e devolve NotSupported.
+        request.rules = match routing.mode {
+            fio_core::config::RoutingMode::Direct => Vec::new(),
+            fio_core::config::RoutingMode::FullTunnel => {
+                vec![PolicyRule::destination("0.0.0.0/0", relay)]
+            }
+            fio_core::config::RoutingMode::Selective => routing
+                .rules
+                .iter()
+                .filter(|rule| rule.enabled)
+                .map(|rule| {
+                    let action = match rule.action {
+                        fio_core::config::RouteAction::Direct => PolicyAction::Direct,
+                        fio_core::config::RouteAction::Relay => relay.clone(),
+                        fio_core::config::RouteAction::Block => PolicyAction::Block,
+                    };
+                    if let Some(cidr) = &rule.cidr {
+                        return PolicyRule::destination(cidr, action);
+                    }
+                    match (&rule.executable, &rule.path) {
+                        (Some(exe), _) => PolicyRule::app(exe, action),
+                        (None, Some(path)) => PolicyRule::app(path, action),
+                        (None, None) => PolicyRule::all(action),
+                    }
+                })
+                .collect(),
+        };
         request
     }
 }
@@ -1423,20 +1436,69 @@ mod tests {
     }
 
     #[test]
-    fn from_config_mapeia_regras_por_executavel() {
+    fn from_config_modo_integral_vira_rota_default() {
+        // O modo padrão é túnel integral: uma única rota 0.0.0.0/0 pelo adapter.
         let config = fio_core::Config::default();
+        assert_eq!(
+            config.routing.mode,
+            fio_core::config::RoutingMode::FullTunnel
+        );
         let req = PolicyRequest::from_config(&config, "Fio");
-        assert_eq!(req.rules.len(), 3, "config padrão tem 3 regras");
+        assert_eq!(req.rules.len(), 1);
+        match &req.rules[0].scope {
+            RuleScope::Destination { cidr } => assert_eq!(cidr, "0.0.0.0/0"),
+            other => panic!("esperava regra de destino, veio {other:?}"),
+        }
+        assert!(matches!(req.rules[0].action, PolicyAction::Relay { .. }));
+        // Com um RouteOs falso o plano é montável (nenhum teste toca a rede real).
+        let policy = DestinationRoutesPolicy::new(fake(), "Fio");
+        let plan = policy.plan(&req).expect("túnel integral deve planejar");
+        assert_eq!(plan.kind, PolicyKind::DestinationRoutes);
+        assert!(!plan.rules.is_empty());
+    }
+
+    #[test]
+    fn from_config_seletivo_por_aplicativo_e_pesquisa() {
+        // Seleção por aplicativo continua devolvendo NotSupported — é a limitação
+        // declarada do produto (WFP em pesquisa), não um bug escondido.
+        let mut config = fio_core::Config::default();
+        config.routing.mode = fio_core::config::RoutingMode::Selective;
+        let req = PolicyRequest::from_config(&config, "Fio");
+        assert_eq!(req.rules.len(), 3, "config padrão tem 3 regras por app");
         assert!(req
             .rules
             .iter()
             .all(|r| matches!(r.scope, RuleScope::App { .. })));
         let policy = DestinationRoutesPolicy::new(fake(), "Fio");
-        // Todas as regras são por app → NotSupported (é a limitação real).
         assert!(matches!(
             policy.plan(&req).unwrap_err(),
             FioError::NotSupported(_)
         ));
+    }
+
+    #[test]
+    fn from_config_seletivo_por_cidr_funciona() {
+        // A forma de seleção que a tabela de rotas consegue cumprir: CIDR.
+        let mut config = fio_core::Config::default();
+        config.routing.mode = fio_core::config::RoutingMode::Selective;
+        config.routing.rules = vec![fio_core::config::RouteRule {
+            id: "discord-voice".into(),
+            executable: None,
+            path: None,
+            cidr: Some("162.159.128.0/18".into()),
+            action: fio_core::config::RouteAction::Relay,
+            priority: 10,
+            enabled: true,
+            note: "voz do Discord (exemplo)".into(),
+        }];
+        let req = PolicyRequest::from_config(&config, "Fio");
+        assert_eq!(req.rules.len(), 1);
+        match &req.rules[0].scope {
+            RuleScope::Destination { cidr } => assert_eq!(cidr, "162.159.128.0/18"),
+            other => panic!("esperava destino, veio {other:?}"),
+        }
+        let policy = DestinationRoutesPolicy::new(fake(), "Fio");
+        assert!(policy.plan(&req).is_ok());
     }
 
     #[test]

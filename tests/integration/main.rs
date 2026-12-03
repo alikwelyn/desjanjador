@@ -46,7 +46,10 @@ fn fluxo_completo_de_importacao_e_configuracao() {
     cfg.routing.mode = RoutingMode::Selective;
 
     let texto = toml::to_string_pretty(&cfg).unwrap();
-    assert!(!texto.contains("yAnz5TF"), "chave privada vazou para o TOML");
+    assert!(
+        !texto.contains("yAnz5TF"),
+        "chave privada vazou para o TOML"
+    );
     assert!(texto.contains("profile/alik-pc/private-key"));
 
     // 3. Grava e relê do disco.
@@ -89,24 +92,38 @@ fn ciclo_de_conexao_registra_auditoria() {
         let ev = sm.transition(estado, motivo, 1_766_000_000).unwrap();
         audit
             .append(
-                AuditEvent::new(EventKind::StateChange, format!("{:?} -> {:?}", ev.from, ev.to))
-                    .with_state(ev.to)
-                    .with("reason", ev.reason.clone()),
+                AuditEvent::new(
+                    EventKind::StateChange,
+                    format!("{:?} -> {:?}", ev.from, ev.to),
+                )
+                .with_state(ev.to)
+                .with("reason", ev.reason.clone()),
             )
             .unwrap();
     }
     assert_eq!(sm.state(), ConnectionState::Connected);
     assert_eq!(sm.generation(), 3);
 
-    let ev = sm.transition(ConnectionState::Disconnecting, "usuário", 1_766_000_100).unwrap();
+    let ev = sm
+        .transition(ConnectionState::Disconnecting, "usuário", 1_766_000_100)
+        .unwrap();
     assert_eq!(ev.from, ConnectionState::Connected);
     audit
-        .append(AuditEvent::new(EventKind::Disconnect, "desconexão pedida pelo usuário").with_state(ev.to))
+        .append(
+            AuditEvent::new(EventKind::Disconnect, "desconexão pedida pelo usuário")
+                .with_state(ev.to),
+        )
         .unwrap();
-    sm.transition(ConnectionState::Disconnected, "rede restaurada", 1_766_000_110)
-        .unwrap();
+    sm.transition(
+        ConnectionState::Disconnected,
+        "rede restaurada",
+        1_766_000_110,
+    )
+    .unwrap();
     audit
-        .append(AuditEvent::new(EventKind::PolicyRollback, "rotas restauradas").with_state(sm.state()))
+        .append(
+            AuditEvent::new(EventKind::PolicyRollback, "rotas restauradas").with_state(sm.state()),
+        )
         .unwrap();
     assert_eq!(sm.state().code(), "disconnected");
 
@@ -134,9 +151,12 @@ fn transicao_ilegal_nao_corrompe_estado() {
 fn snapshot_sobrevive_a_crash_e_forca_reconciliacao() {
     let dir = tmp("snapshot");
     let mut sm = StateMachine::new();
-    sm.transition(ConnectionState::Preparing, "connect", 10).unwrap();
-    sm.transition(ConnectionState::Connecting, "engine", 11).unwrap();
-    sm.transition(ConnectionState::Connected, "handshake", 12).unwrap();
+    sm.transition(ConnectionState::Preparing, "connect", 10)
+        .unwrap();
+    sm.transition(ConnectionState::Connecting, "engine", 11)
+        .unwrap();
+    sm.transition(ConnectionState::Connected, "handshake", 12)
+        .unwrap();
 
     let snapshot = sm.snapshot(true, true, true);
     let path = dir.join("state.toml");
@@ -167,7 +187,10 @@ fn perfil_invalido_nao_entra_na_configuracao() {
     let err = ImportedProfile::parse(ruim).unwrap_err();
     assert!(err.to_string().to_lowercase().contains("privatekey"));
 
-    let chave_servidor = ImportedProfile::parse(PERFIL).unwrap().peer_public_key.clone();
+    let chave_servidor = ImportedProfile::parse(PERFIL)
+        .unwrap()
+        .peer_public_key
+        .clone();
     let mut cfg = Config::default();
     cfg.profile = Some(Profile {
         id: "x".into(),

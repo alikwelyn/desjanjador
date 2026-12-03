@@ -3,9 +3,9 @@
 //! `cargo run -p fio-http --example live -- <url>`
 
 fn main() {
-    let url = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "https://raw.githubusercontent.com/alikwelyn/desjanjador/main/README.md".to_string());
+    let url = std::env::args().nth(1).unwrap_or_else(|| {
+        "https://raw.githubusercontent.com/alikwelyn/desjanjador/main/README.md".to_string()
+    });
     let opts = fio_http::HttpOptions {
         timeout_secs: 20,
         max_bytes: 2 * 1024 * 1024,

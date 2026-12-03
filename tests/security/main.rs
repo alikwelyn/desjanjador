@@ -85,7 +85,9 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
     assert_eq!(decision.latest.as_deref(), Some("0.2.0"));
 
     // Download + verificação.
-    let out = checker.download_installer(&decision, &dir.join("cache")).unwrap();
+    let out = checker
+        .download_installer(&decision, &dir.join("cache"))
+        .unwrap();
     assert_eq!(std::fs::read(&out).unwrap(), payload);
 
     // Instalador adulterado é rejeitado.
@@ -132,7 +134,12 @@ fn relatorio_de_diagnostico_nao_leva_segredo() {
 #[test]
 fn extensao_de_instalador_nao_pode_escapar_do_diretorio() {
     use fio_update::checker::safe_file_name;
-    assert!(safe_file_name("..\\..\\Windows\\System32\\evil.exe").is_err()
-        || safe_file_name("..\\..\\Windows\\System32\\evil.exe").unwrap() == "evil.exe");
-    assert_eq!(safe_file_name("Fio-Setup-x64.exe").unwrap(), "Fio-Setup-x64.exe");
+    assert!(
+        safe_file_name("..\\..\\Windows\\System32\\evil.exe").is_err()
+            || safe_file_name("..\\..\\Windows\\System32\\evil.exe").unwrap() == "evil.exe"
+    );
+    assert_eq!(
+        safe_file_name("Fio-Setup-x64.exe").unwrap(),
+        "Fio-Setup-x64.exe"
+    );
 }

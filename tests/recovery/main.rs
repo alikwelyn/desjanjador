@@ -23,15 +23,21 @@ fn backoff_cresce_e_respeita_o_teto() {
 #[test]
 fn recuperacao_leva_a_estado_seguro() {
     let mut sm = StateMachine::new();
-    sm.transition(ConnectionState::Preparing, "connect", 1).unwrap();
-    sm.transition(ConnectionState::Connecting, "abrir", 2).unwrap();
-    sm.transition(ConnectionState::Connected, "handshake", 3).unwrap();
+    sm.transition(ConnectionState::Preparing, "connect", 1)
+        .unwrap();
+    sm.transition(ConnectionState::Connecting, "abrir", 2)
+        .unwrap();
+    sm.transition(ConnectionState::Connected, "handshake", 3)
+        .unwrap();
 
     // Watchdog percebe perda de handshake.
-    sm.transition(ConnectionState::Degraded, "handshake velho", 4).unwrap();
+    sm.transition(ConnectionState::Degraded, "handshake velho", 4)
+        .unwrap();
     // Rollback.
-    sm.transition(ConnectionState::Recovering, "rollback", 5).unwrap();
-    sm.transition(ConnectionState::Disconnected, "rede restaurada", 6).unwrap();
+    sm.transition(ConnectionState::Recovering, "rollback", 5)
+        .unwrap();
+    sm.transition(ConnectionState::Disconnected, "rede restaurada", 6)
+        .unwrap();
 
     assert_eq!(sm.state(), ConnectionState::Disconnected);
     assert!(sm.state().is_settled());
@@ -69,16 +75,22 @@ fn erro_permite_nova_tentativa_manual() {
     let mut sm = StateMachine::new();
     sm.force(ConnectionState::Error, "servidor offline", 10);
     assert_eq!(sm.state(), ConnectionState::Error);
-    assert!(sm.state().can_connect(), "usuário deve poder tentar de novo");
-    sm.transition(ConnectionState::Preparing, "retry manual", 11).unwrap();
-    sm.transition(ConnectionState::Connecting, "retry", 12).unwrap();
+    assert!(
+        sm.state().can_connect(),
+        "usuário deve poder tentar de novo"
+    );
+    sm.transition(ConnectionState::Preparing, "retry manual", 11)
+        .unwrap();
+    sm.transition(ConnectionState::Connecting, "retry", 12)
+        .unwrap();
     assert_eq!(sm.state(), ConnectionState::Connecting);
 }
 
 #[test]
 fn estado_transitorio_nao_aceita_conexao_duplicada() {
     let mut sm = StateMachine::new();
-    sm.transition(ConnectionState::Preparing, "connect", 1).unwrap();
+    sm.transition(ConnectionState::Preparing, "connect", 1)
+        .unwrap();
     assert!(!sm.state().can_connect());
     assert!(sm
         .transition(ConnectionState::Preparing, "connect duplicado", 2)

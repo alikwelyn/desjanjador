@@ -94,12 +94,28 @@ impl IpcServer {
         self.stop.store(true, Ordering::SeqCst);
         #[cfg(windows)]
         {
-            let handle = self.current_pipe.load(Ordering::SeqCst);
-            if handle != 0 {
-                // SAFETY: handle de pipe criado por CreateNamedPipeW; fechar
-                // aqui desbloqueia a thread servidora, que também o fecha.
+            if self.current_pipe.load(Ordering::SeqCst) != 0 {
+                // Um ConnectNamedPipe bloqueado não é cancelado por
+                // CloseHandle (E/S síncrona). O jeito confiável de acordar a
+                // thread servidora é conectar nela como um cliente efêmero:
+                // o ConnectNamedPipe retorna e o laço vê a flag de parada.
+                let path = crate::ipc_client::pipe_full_path(&self.pipe_name);
+                let wide_path: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
+                // SAFETY: caminho UTF-16 NUL-terminado; handle fechado abaixo.
                 unsafe {
-                    windows_sys::Win32::Foundation::CloseHandle(handle as *mut core::ffi::c_void);
+                    let wake = windows_sys::Win32::Storage::FileSystem::CreateFileW(
+                        wide_path.as_ptr(),
+                        windows_sys::Win32::Foundation::GENERIC_READ
+                            | windows_sys::Win32::Foundation::GENERIC_WRITE,
+                        0,
+                        std::ptr::null(),
+                        windows_sys::Win32::Storage::FileSystem::OPEN_EXISTING,
+                        0,
+                        std::ptr::null_mut(),
+                    );
+                    if wake != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                        windows_sys::Win32::Foundation::CloseHandle(wake);
+                    }
                 }
             }
         }
@@ -228,15 +244,7 @@ mod imp {
 
     const BUFFER_SIZE: u32 = 64 * 1024;
 
-    /// Handle de pipe enviável para a thread do cliente.
-    ///
-    /// # Safety
-    ///
-    /// O handle é de uma instância de pipe dedicada àquela thread; depois de
-    /// movido, ninguém mais o usa (o laço servidor zera `current_pipe`).
-    struct SendPipe(windows_sys::Win32::Foundation::HANDLE);
-
-    unsafe impl Send for SendPipe {}
+    /// Tamanho do bloco de leitura do pipe.
     const READ_CHUNK: usize = 8 * 1024;
 
     fn wide(s: &str) -> Vec<u16> {
@@ -287,74 +295,77 @@ mod imp {
         let path = format!(r"\\.\pipe\{pipe_name}");
         let wide_path = wide(&path);
         let (attributes, descriptor) = security_attributes()?;
-        let open_mode: u32 = PIPE_ACCESS_DUPLEX
+        // Uma única instância, reutilizada a cada sessão. Recriar a instância
+        // por cliente exige FILE_CREATE_PIPE_INSTANCE verificado contra a DACL
+        // do pipe e falhava com ERROR_ACCESS_DENIED depois do primeiro cliente
+        // (bug real detectado no teste de integração app+serviço). O Fio atende
+        // um cliente por vez, então sequencial é suficiente e mais simples.
+        let mode: u32 = PIPE_ACCESS_DUPLEX
             | windows_sys::Win32::Storage::FileSystem::FILE_FLAG_FIRST_PIPE_INSTANCE;
-        let mut first = true;
+        // SAFETY: caminho e atributos válidos; o handle é fechado ao sair.
+        let pipe: HANDLE = unsafe {
+            CreateNamedPipeW(
+                wide_path.as_ptr(),
+                mode,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                max_instances,
+                BUFFER_SIZE,
+                BUFFER_SIZE,
+                0,
+                &attributes,
+            )
+        };
+        if pipe == INVALID_HANDLE_VALUE {
+            // SAFETY: GetLastError sem argumentos.
+            let code = unsafe { GetLastError() };
+            // SAFETY: descritor alocado acima.
+            unsafe { LocalFree(descriptor) };
+            return Err(FioError::Ipc(format!(
+                "não foi possível criar o pipe {path} (código {code})"
+            )));
+        }
+        current_pipe.store(pipe as isize, Ordering::SeqCst);
+        ready.store(true, Ordering::SeqCst);
+
         let mut session_seq: u64 = 0;
-
         while !stop.load(Ordering::SeqCst) {
-            let mode = if first { open_mode } else { PIPE_ACCESS_DUPLEX };
-            // SAFETY: caminho e atributos válidos; a instância é fechada no fim
-            // do laço ou antes de sair.
-            let pipe: HANDLE = unsafe {
-                CreateNamedPipeW(
-                    wide_path.as_ptr(),
-                    mode,
-                    PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                    max_instances,
-                    BUFFER_SIZE,
-                    BUFFER_SIZE,
-                    0,
-                    &attributes,
-                )
-            };
-            if pipe == INVALID_HANDLE_VALUE {
-                // SAFETY: GetLastError sem argumentos.
-                let code = unsafe { GetLastError() };
-                // SAFETY: descritor alocado acima.
-                unsafe { LocalFree(descriptor) };
-                if code == windows_sys::Win32::Foundation::ERROR_ACCESS_DENIED {
-                    return Err(FioError::Ipc(
-                        "outra instância do FioService já detém o pipe (serviço duplicado?)".into(),
-                    ));
-                }
-                return Err(FioError::Ipc(format!(
-                    "não foi possível criar o pipe {path} (código {code})"
-                )));
+            // SAFETY: instância válida; bloqueia até um cliente conectar ou até
+            // stop() fechar o handle.
+            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+                eprintln!(
+                    "[ipc] aguardando cliente (stop={})",
+                    stop.load(Ordering::SeqCst)
+                );
             }
-            first = false;
-            current_pipe.store(pipe as isize, Ordering::SeqCst);
-            // A instância já existe: um cliente pode conectar.
-            ready.store(true, Ordering::SeqCst);
-
-            // SAFETY: `pipe` válido; bloqueia até um cliente conectar ou até o
-            // handle ser fechado pelo `stop()`.
             let connected = unsafe { ConnectNamedPipe(pipe, std::ptr::null_mut()) };
             if connected == 0 {
                 // SAFETY: GetLastError sem argumentos.
                 let code = unsafe { GetLastError() };
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
                 if code != ERROR_PIPE_CONNECTED {
-                    // SAFETY: pipe instância criada acima.
-                    unsafe { CloseHandle(pipe) };
-                    current_pipe.store(0, Ordering::SeqCst);
-                    if stop.load(Ordering::SeqCst) {
-                        break;
-                    }
+                    // Instância em estado inesperado: tenta de novo em vez de
+                    // derrubar o servidor IPC.
+                    std::thread::sleep(std::time::Duration::from_millis(50));
                     continue;
                 }
             }
 
+            if stop.load(Ordering::SeqCst) {
+                // Conexão de acordar (stop()): não vira sessão.
+                // SAFETY: instância do pipe deste laço.
+                unsafe { DisconnectNamedPipe(pipe) };
+                break;
+            }
+
             // Identidade do cliente ANTES de despachar qualquer coisa.
             let mut client_pid: u32 = 0;
-            // SAFETY: `pipe` é a instância conectada.
+            // SAFETY: a instância está conectada neste ponto.
             let pid_ok = unsafe { GetNamedPipeClientProcessId(pipe, &mut client_pid) };
             if pid_ok == 0 {
-                // SAFETY: instância do pipe.
-                unsafe {
-                    DisconnectNamedPipe(pipe);
-                    CloseHandle(pipe);
-                }
-                current_pipe.store(0, Ordering::SeqCst);
+                // SAFETY: instância do pipe deste laço.
+                unsafe { DisconnectNamedPipe(pipe) };
                 continue;
             }
 
@@ -368,42 +379,38 @@ mod imp {
                         EventKind::IpcRejected,
                         format!("não foi possível identificar o cliente (pid {client_pid}): {err}"),
                     );
-                    // Segue sem identidade: o `Hello` vai recusar por falta de
-                    // SID autorizado, e o evento fica registrado.
                 }
             }
 
-            let lifecycle = lifecycle.clone();
-            let stop_flag = stop.clone();
-            let send_pipe = SendPipe(pipe);
-            let spawned = std::thread::Builder::new()
-                .name(format!("fio-ipc-client-{client_pid}"))
-                .spawn(move || {
-                    handle_client(&lifecycle, send_pipe, session, &stop_flag);
-                });
-            if spawned.is_err() {
-                // SAFETY: instância do pipe que não foi entregue a ninguém.
-                unsafe {
-                    DisconnectNamedPipe(pipe);
-                    CloseHandle(pipe);
-                }
+            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+                eprintln!("[ipc] sessao {} iniciada (pid {client_pid})", session_seq);
             }
-            current_pipe.store(0, Ordering::SeqCst);
+            serve_session(lifecycle, pipe, session, stop);
+            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+                eprintln!("[ipc] sessao {} encerrada", session_seq);
+            }
+            // SAFETY: a instância continua sendo deste laço; volta ao estado
+            // desconectado para o próximo cliente.
+            unsafe { DisconnectNamedPipe(pipe) };
         }
 
-        // SAFETY: descritor alocado por ConvertStringSecurityDescriptorToSecurityDescriptorW.
+        // Se stop() fechou o handle, current_pipe já está zerado e não
+        // fechamos de novo (evita double close).
+        if current_pipe.swap(0, Ordering::SeqCst) == pipe as isize {
+            // SAFETY: handle criado neste escopo e ainda aberto.
+            unsafe { CloseHandle(pipe) };
+        } // SAFETY: descritor alocado por ConvertStringSecurityDescriptorToSecurityDescriptorW.
         unsafe { LocalFree(descriptor) };
         Ok(())
     }
 
     /// Atende uma conexão até o cliente fechar (ou a sessão ser invalidada).
-    fn handle_client(
+    fn serve_session(
         lifecycle: &Arc<Lifecycle>,
-        pipe: SendPipe,
+        pipe: HANDLE,
         mut session: Session,
         stop: &Arc<AtomicBool>,
     ) {
-        let pipe: HANDLE = pipe.0;
         let mut buffer: Vec<u8> = Vec::with_capacity(READ_CHUNK);
         let mut chunk = [0u8; READ_CHUNK];
 
@@ -483,12 +490,6 @@ mod imp {
                 // Cliente mandando lixo sem newline: descarta a sessão.
                 break;
             }
-        }
-
-        // SAFETY: instância do pipe desta sessão.
-        unsafe {
-            DisconnectNamedPipe(pipe);
-            CloseHandle(pipe);
         }
     }
 

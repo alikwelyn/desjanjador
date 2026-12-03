@@ -87,6 +87,28 @@ fn init_tracing(debug: bool) {
 }
 
 fn main() -> ExitCode {
+    // Em release o binário é windows_subsystem = "windows" (sem console). Os
+    // modos de CLI (--render-preview, --bench-startup, --report) precisam
+    // escrever em stdout, então anexamos ao console do processo pai quando
+    // existe algum argumento. Em debug já há console e AttachConsole falha sem
+    // efeito (erro ignorado de propósito).
+    #[cfg(windows)]
+    if std::env::args_os().len() > 1 {
+        // Só anexa se a saída não estiver redirecionada: se o pai já passou um
+        // arquivo/pipe em STDOUT, mexer aqui quebraria Fio.exe --version > x.
+        // SAFETY: GetStdHandle/AttachConsole não transferem ownership; handles
+        // inválidos são tratados explicitamente.
+        unsafe {
+            use windows_sys::Win32::System::Console::{
+                AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_OUTPUT_HANDLE,
+            };
+            let stdout = GetStdHandle(STD_OUTPUT_HANDLE);
+            if stdout.is_null() || stdout == windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                AttachConsole(ATTACH_PARENT_PROCESS);
+            }
+        }
+    }
+
     let cli = Cli::parse();
     init_tracing(cli.debug_ipc);
 

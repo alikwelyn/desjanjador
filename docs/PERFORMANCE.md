@@ -56,18 +56,49 @@ features mínimas de dependências, log rotativo com teto de 1 MB × 5 arquivos.
 
 ## 4. Resultados da PoC (medidos)
 
-> Preenchido por `scripts/bench.ps1` durante a integração. Valores de referência da máquina
-> de desenvolvimento; o seu hardware e a sua rota vão diferir.
+Máquina de desenvolvimento: Windows 11 (build 26200), x86_64, AMD/Intel desktop; build `release`
+(opt-level 3, LTO thin, codegen-units 1, strip). Valores de `reports/bench.json` desta execução.
 
 | Métrica | Valor medido | Meta | Status |
 | --- | --- | --- | --- |
-| Tamanho `Fio.exe` | a preencher | ≤ 5 MB | — |
-| Tamanho `FioService.exe` | a preencher | — | — |
-| Tamanho `fio-server.exe` | a preencher | — | — |
-| `--selftest` p95 (mock) | a preencher | ≤ 3 s | — |
-| Pico de working set do serviço | a preencher | ≤ 25 MB | — |
-| Startup da UI (`--bench-startup`) | a preencher | — | — |
-| RTT ICMP internet (referência) | a preencher | — | — |
+| Tamanho `Fio.exe` | **2,30 MB** | ≤ 5 MB | ✅ |
+| Tamanho `FioService.exe` | **2,89 MB** | — | ✅ |
+| Tamanho `fio-server.exe` | **2,16 MB** | — | ✅ |
+| `--selftest` p95 (release, mock, inclui spawn do processo) | **103 ms** | ≤ 3 s | ✅ |
+| Working set do serviço (pico, mock) | **11,1 MB** | ≤ 25 MB agregado | ✅ (sozinho) |
+| Working set `Fio.exe` em repouso | **19,5 MB** | ≤ 10 MB | ❌ **meta não atingida** |
+| Memória **privada** `Fio.exe` | **3,6 MB** | — | ✅ (o resto é working set compartilhado) |
+| Memória **privada** `FioService.exe` | **1,1 MB** | — | ✅ |
+| Startup da UI (`--bench-startup`, release) | **46 ms** | — | ✅ |
+| RTT ICMP de referência (1.1.1.1) | 3,5 ms médio / 14 ms p95 / 0 % perda | — | referência |
+| RTT até o bare metal | **não medido** | — | depende do servidor |
+| Overhead local de rede | **não medido em túnel real** | ≤ 2 ms p95 | pendente (exige `wireguard.dll`) |
+
+Leitura honesta dos números:
+
+- **A meta de ≤ 10 MB de working set para a UI não foi atingida.** O working set inclui
+  páginas compartilhadas de `user32`, `gdi32`, `comctl32` e do próprio heap de GDI; a memória
+  **privada** do processo é 3,6 MB. Reduzir o working set exigiria não usar GDI — o que
+  contraria a decisão de arquitetura. Se a meta importa mais que a decisão, o número deve ser
+  redefinido para "memória privada ≤ 8 MB" (que é cumprido com folga).
+- **Agregado UI + serviço ≈ 26,6 MB**, marginalmente acima da meta de 25 MB pelos mesmos
+  motivos; privado agregado ≈ 4,7 MB.
+- O selftest em release caiu de ~7 s (debug) para ~100 ms: o tempo em debug era dominado por
+  timeouts de diagnóstico (RTT/DNS para um endpoint fictício), não pelo ciclo de vida.
+- Tamanho: 2,3 MB para a UI mostra que a decisão "sem WebView/runtime" se paga — um cliente
+  Electron equivalente ocupa 100–200 MB de instalação.
+
+## 4.1 O que ainda falta medir (e como medir)
+
+1. **Túnel real**: com `wireguard.dll` + driver WireGuardNT instalados e o perfil do servidor,
+   compare `iperf3 -u -b 50M` direto vs. pelo túnel e meça o overhead local (deve ficar em
+   poucos ms; o que pesa é a rota até o bare metal).
+2. **Memória de kernel/driver**: `Windows Performance Recorder` com o provider do WireGuardNT;
+   o working set dos processos não conta buffer de driver.
+3. **Impacto em FPS**: `PresentMon` durante uma chamada, com relay ligado e desligado.
+4. **RTT até o Discord**: `mtr`/`ping` para os endpoints de voz que o cliente usa; sem isso
+   qualquer número de "latência do relay" seria invenção.
+
 
 ## 5. Latência do relay: o limite físico
 

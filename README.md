@@ -136,11 +136,27 @@ Sem rede, o app usa o cache local e continua bloqueado se a última checagem exi
 
 ## Estado do projeto
 
-- `fio-core`, `fio-http`, `fio-update`, `fio-telemetry`: implementados e com testes.
-- `fio-security`, `fio-network`, `fio-service`, `fio-app`: implementados nesta PoC; o motor
-  real exige `wireguard.dll` oficial em `installer/third-party/` (`scripts/fetch-wireguard.ps1`).
-- Roteamento **por aplicativo** (WFP): pesquisa aberta; hoje existe split tunneling por destino.
-- Sem servidor de teste público: os números de RTT do relay só podem ser medidos no seu bare metal.
+Verificado nesta build (evidência, não estimativa):
+
+- **387 testes** automatizados verdes (`cargo test --workspace`), `clippy -D warnings` limpo,
+  `cargo fmt --check` limpo.
+- **Selftest do serviço** (`FioService.exe --selftest --engine mock --dry-run`) executa o ciclo
+  completo `Hello → Status → Connect → Connected → Diagnostics → Disconnect → Shutdown` pelo
+  named pipe real, em ~7 s, com 15 eventos de auditoria e exit code 0.
+- **Integração real app + serviço**: perfil importado pelo pipe, `Connect` aceito, janela do
+  `Fio.exe` mostrando `Conectado` (ver [screenshots](docs/screenshots/ui-real-connected.png)).
+- **Atualização obrigatória** exercitada com manifesto local: a janela bloqueia o Conectar e
+  mostra `Atualizar agora` ([exemplo](docs/screenshots/ui-real-gate.png)).
+- **O que ainda é simulado**: o transporte. O `MockEngine` não cria túnel de verdade — o
+  motor real precisa da `wireguard.dll` oficial (`scripts/fetch-wireguard.ps1`) e de driver
+  WireGuardNT instalado, que exigem administrador.
+- **Roteamento por aplicativo (WFP)**: pesquisa aberta. O que funciona hoje é roteamento
+  **por destino**: `routing.mode = "full-tunnel"` (padrão, rota `0.0.0.0/0`) ou
+  `routing.mode = "selective"` com regras `cidr = "…/…"`. Regra por `executable` devolve
+  `NotSupported` com mensagem explícita — sem fingir que funciona.
+- **Sem servidor de teste público**: RTT até o seu bare metal só pode ser medido nele
+  (`iperf3`, `mtr`); ver [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
 
 ## Licença
 

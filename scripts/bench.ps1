@@ -91,10 +91,17 @@ if ((Test-Path $svc) -and $env:FIO_DATA_DIR) {
 }
 
 # --- Latência local de rede (ICMP) ---------------------------------------
-function Measure-Ping([string]$Host) {
+function Measure-Ping([string]$Target) {
     try {
-        $p = Test-Connection -ComputerName $Host -Count 15 -ErrorAction Stop
-        $times = $p | ForEach-Object { [double]$_.ResponseTime }
+        $p = Test-Connection -ComputerName $Target -Count 15 -ErrorAction Stop
+        # PS 7.4+ devolve objeto com `Latency`; PS5 devolve `ResponseTime`; o
+        # PingReply cru tem `RoundtripTime`. Cobrimos os três sem inventar valor.
+        $times = $p | ForEach-Object {
+            if ($_.PSObject.Properties["Latency"]) { [double]$_.Latency }
+            elseif ($_.PSObject.Properties["ResponseTime"]) { [double]$_.ResponseTime }
+            elseif ($_.PSObject.Properties["Reply"]) { [double]$_.Reply.RoundtripTime }
+            else { [double]$_.RoundtripTime }
+        }
         return @{
             avg  = [math]::Round(($times | Measure-Object -Average).Average, 1)
             p95  = [math]::Round((Get-Percentile $times 95), 1)

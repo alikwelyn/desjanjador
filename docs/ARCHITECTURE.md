@@ -116,9 +116,26 @@ para cima e só então decide entre `Error` (com motivo) e nova tentativa (backo
 
 | Implementação | O que faz | Status |
 | --- | --- | --- |
-| `DestinationRoutes` | rotas /32 para os destinos do relay + DNS por interface, com snapshot/revert | implementado |
+| `DestinationRoutes` | rotas por destino (CIDR) via IP Helper + DNS por interface, com snapshot/revert | implementado |
 | `WfpPolicy` | filtragem/redirecionamento por aplicativo (WFP callout) | **PESQUISA** — `NotSupported` explícito, com diagnóstico de disponibilidade |
 | `NoopPolicy` | não altera nada (modo direto/simulado) | implementado |
+
+Modos de `routing.mode` e o que realmente acontece:
+
+| Modo | Plano gerado | Resultado |
+| --- | --- | --- |
+| `full-tunnel` (**padrão**) | uma rota `0.0.0.0/0` pelo adaptador do túnel | todo o tráfego IPv4 pelo relay |
+| `selective` | uma rota por `cidr` configurado | split tunneling por destino/porta |
+| `direct` | nenhuma rota | túnel de pé, nada roteado (medição/saúde) |
+
+Regra com `executable` (ex.: `Discord.exe`) **não** é cumprível só com tabela de rotas: o
+`plan()` devolve `NotSupported` com a explicação, e o item continua "pendente de validação"
+no veredito. `Block`/`kill_switch` idem (rota não descarta pacotes).
+
+Por que o padrão é túnel integral: o Windows roteia por destino, então é a única forma de
+o túnel ser realmente usado sem driver. A UI mostra cada linha como `Via relay`, e a
+seleção fina por aplicativo fica para quando a camada WFP estiver validada com números.
+
 
 O `PolicyEngine` é um trait com `plan/apply/revert/verify`; o serviço nunca chama o SO
 direto. Toda escrita na tabela de rotas passa por `RouteOs`, que tem implementação real

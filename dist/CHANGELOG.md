@@ -39,7 +39,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ### Limitações conhecidas
 
 - Roteamento **por aplicativo** depende da camada WFP: nesta versão o PoC entrega split
-  tunneling **por destino** e a interface `PolicyEngine` preparada para WFP (pesquisa).
+  tunneling **por destino** (`routing.mode` + `cidr`) e a interface `PolicyEngine` preparada
+  para WFP (pesquisa). Regra por `executable` retorna `NotSupported` com mensagem explícita.
+- Modo padrão é `full-tunnel` (rota `0.0.0.0/0`), porque a tabela de rotas do Windows só
+  roteia por destino; é a única forma de o túnel ser usado de verdade sem driver.
 - Sem `wireguard.dll` oficial no diretório de instalação, o motor real fica indisponível
   e o app só opera em modo simulado (`--dry-run`).
 - Latência depende da rota física até o bare metal; não há promessa de latência baixa.
+
+### Correções de integração (mesma versão)
+
+- **Named Pipe**: a instância era recriada a cada cliente e falhava com `ERROR_ACCESS_DENIED`
+  depois do primeiro, deixando o serviço surdo (processo vivo, pipe morto). Agora a instância
+  é única e reutilizada entre sessões, com wake-up por cliente efêmero no `stop()`.
+- **Motor simulado**: `--engine mock` sem `--dry-run` não aplica mais rota real (usa
+  `FakeRouteOs` + `NoopPolicy`); antes poderia mexer na tabela de rotas do usuário.
+- **`FioError::Network`**: falha de HTTP deixou de ser reportada como falha de IPC.
+- UI: contraste do estado desconectado e aviso que ficava cortado sob o banner de atualização.
+

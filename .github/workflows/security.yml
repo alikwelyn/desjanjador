@@ -31,10 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      # A ação containerizada herdava o rust-toolchain.toml e falhava com
+      # "stable-x86_64-unknown-linux-musl is not installed"; instalar o binário
+      # direto evita o problema e mantém o mesmo `cargo deny`.
+      - uses: taiki-e/install-action@v2
         with:
-          command: check licenses advisories bans sources
-          arguments: --all-features
+          tool: cargo-deny
+      - run: cargo deny --all-features check licenses advisories bans sources
 
   secrets:
     name: Varredura de segredos no repositório

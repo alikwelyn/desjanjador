@@ -116,12 +116,17 @@ jobs:
             -Channel "beta" `
             -Out "dist/manifest.json" `
             -NotesOut "dist/RELEASE_NOTES.md"
-      - name: Assinar manifesto (Ed25519) se o secret existir
-        if: ${{ secrets.DESJANJADOR_MANIFEST_KEY != '' }}
+      # Assinatura Ed25519: o secret não pode ser usado em `if:` (o GitHub não
+      # expõe `secrets` em condicionais), então a checagem é em runtime.
+      - name: Assinar manifesto (Ed25519, se a chave estiver configurada)
         shell: pwsh
         env:
           MANIFEST_KEY: ${{ secrets.DESJANJADOR_MANIFEST_KEY }}
         run: |
+          if (-not $env:MANIFEST_KEY) {
+            Write-Host "sem DESJANJADOR_MANIFEST_KEY: manifesto fica sem assinatura (beta aceita)"
+            exit 0
+          }
           cargo run -q -p fio-update --example sign_manifest -- sign "$env:MANIFEST_KEY" "dist/manifest.json"
           if ($LASTEXITCODE -ne 0) { throw "assinatura do manifesto falhou" }
       - name: Criar ou atualizar release

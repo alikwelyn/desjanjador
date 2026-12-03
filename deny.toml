@@ -35,7 +35,9 @@ exceptions = []
 
 [bans]
 multiple-versions = "warn"
-wildcards = "deny"
+# `{ workspace = true }` é reportado como wildcard pelo cargo-deny; as versões
+# reais vêm de [workspace.dependencies] e o Cargo.lock é versionado.
+wildcards = "warn"
 deny = []
 skip = []
 skip-tree = []

@@ -41,7 +41,7 @@ semver = { workspace = true }
 # `zeroize`: apaga chaves privadas da memória após o uso (mesma crate do
 #   `fio-core`, já no workspace).
 # `clap_complete`: `fio-server completions` (geração de scripts de shell).
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
 getrandom = "0.2"
 zeroize = { workspace = true }
 clap_complete = "4"

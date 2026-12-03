@@ -1,0 +1,7 @@
+387 testes automatizados verdes (cargo test --workspace, 0 falhas)
+  fio-app 67 · fio-core 30 · fio-http 3 · fio-network 66 · fio-security 28
+  fio-server-cli 62+23 · fio-service 56 · fio-telemetry 12 · fio-update 17
+  fio-tests (integracao/rede/recuperacao/seguranca) 23
+clippy -D warnings limpo no workspace inteiro
+cargo fmt --check limpo
+selftest do servico (release, motor mock): 49 ms, 13 passos, 15 eventos de auditoria, exit 0

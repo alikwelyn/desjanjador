@@ -248,14 +248,13 @@ const
   FioServiceName = 'FioService';
   WireguardDll = 'wireguard.dll';
 
-  { Verificado em tempo de COMPILAÇÃO (ISPP): diz se a DLL oficial foi
-    empacotada neste build. Se o pipeline não colocou third-party\wireguard.dll,
-    o instalador avisa o usuário — e o app abre sem túnel em vez de falhar em
-    silêncio. O arquivo em si entra pelo [Files] com skipifsourcedoesntexist. }
+  { A DLL oficial do WireGuard NÃO é versionada neste repositório (licença do
+    projeto WireGuard). O valor abaixo é resolvido pelo ISPP em tempo de
+    compilação; a função Pascal fica depois das declarações de var. }
 #if FileExists(AddBackslash(SourcePath) + "third-party\wireguard.dll")
-  WireGuardDllIncluded = True;
+  #define WG_DLL_INCLUDED "True"
 #else
-  WireGuardDllIncluded = False;
+  #define WG_DLL_INCLUDED "False"
 #endif
 
 var
@@ -263,6 +262,11 @@ var
   WireGuardDllMissing: Boolean;
   ProfileAlreadyExists: Boolean;
 
+{ Diz se a DLL oficial foi empacotada neste build (valor resolvido pelo ISPP). }
+function WireGuardDllIncluded: Boolean;
+begin
+  Result := {#WG_DLL_INCLUDED};
+end;
 { Executa um comando escondido e devolve True se o exit code foi 0. }
 function RunHidden(const FileName, Params: String): Boolean;
 var

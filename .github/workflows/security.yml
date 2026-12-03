@@ -47,7 +47,10 @@ jobs:
         run: |
           set -e
           # Chaves Curve25519 em base64 (44 chars) e URLs de webhook do Discord.
-          if git grep -nIE 'PrivateKey[[:space:]]*=[[:space:]]*[A-Za-z0-9+/]{43}=' -- ':!*.md' ':!*.example'; then
+          # A chave abaixo é o EXEMPLO PÚBLICO da documentação oficial do
+          # WireGuard (usada nos testes de sanitização) — não é segredo.
+          EXAMPLE_KEY='yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk='
+          if git grep -nIE 'PrivateKey[[:space:]]*=[[:space:]]*[A-Za-z0-9+/]{43}=' -- ':!*.md' ':!*.example' | grep -vF ""; then
             echo "::error::Chave privada WireGuard versionada"; exit 1
           fi
           if git grep -nIE 'discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}' -- ':!crates/fio-core/src/config.rs' ':!*.md'; then

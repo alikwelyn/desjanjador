@@ -145,9 +145,21 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add dist/manifest.json
           git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            git commit -m "chore(release): manifesto de atualização v${{ needs.build.outputs.version }}"
-            git push origin HEAD:main
-          } else {
+          if ($LASTEXITCODE -eq 0) {
             Write-Host "Manifesto já atualizado."
+            exit 0
           }
+          git commit -m "chore(release): manifesto de atualização v${{ needs.build.outputs.version }}"
+          # O main pode ter avançado durante o build (commits de docs, por exemplo).
+          # Rebase + retry evita o push non-fast-forward que já derrubou um release.
+          $ok = $false
+          for ($i = 1; $i -le 4; $i++) {
+            git fetch origin main --quiet
+            git rebase origin/main
+            if ($LASTEXITCODE -ne 0) { git rebase --abort 2>$null; throw "rebase do manifesto falhou" }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Warning "push do manifesto recusado (tentativa $i); tentando de novo em 10 s"
+            Start-Sleep -Seconds 10
+          }
+          if (-not $ok) { throw "não foi possível publicar o manifesto no main" }

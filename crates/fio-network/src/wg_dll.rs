@@ -1170,11 +1170,12 @@ impl TunnelEngine for WireGuardEngine {
                 }),
             }
         }
+        let status = self.status();
         checks.push(DiagnosticCheck {
             id: "engine.wg.handshake".into(),
             label: "Handshake (GetConfiguration)".into(),
-            ok: self.status.last_handshake_unix.is_some() || !self.status.up,
-            detail: match self.status.last_handshake_unix {
+            ok: status.last_handshake_unix.is_some() || !status.up,
+            detail: match status.last_handshake_unix {
                 Some(at) => format!("último handshake Unix {at}"),
                 None => "nenhum handshake registrado".into(),
             },

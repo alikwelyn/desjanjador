@@ -166,7 +166,17 @@ fn main() -> ExitCode {
         return run_report(&note, &cli.report_out, cli.webhook.as_deref());
     }
 
-    if !portable::status().is_ok_and(|status| portable::is_activated(&status)) {
+    let mut activated = portable::status().is_ok_and(|status| portable::is_activated(&status));
+    if activated && portable::embedded() {
+        match portable::ensure_service() {
+            Ok(status) => activated = portable::is_activated(&status),
+            Err(message) => {
+                portable::notify(std::ptr::null_mut(), &message);
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    if !activated {
         match activation_dialog::run() {
             Ok(activation_dialog::Outcome::Activated) => {}
             Ok(activation_dialog::Outcome::Closed) => return ExitCode::SUCCESS,

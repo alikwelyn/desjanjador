@@ -39,6 +39,7 @@ use crate::ipc::PipeClient;
 
 type Payload = (&'static [u8], &'static [u8], &'static str);
 const PAYLOAD: Option<Payload> = include!(concat!(env!("OUT_DIR"), "/portable_payload.rs"));
+const UPGRADABLE_SERVICE_VERSIONS: &[&str] = &["1.2.0", "1.3.0"];
 
 pub fn embedded() -> bool {
     PAYLOAD.is_some()
@@ -355,9 +356,13 @@ fn prepare_components(service: &[u8], dll: &[u8], owner: &str) -> io::Result<()>
         }
     } else {
         let registered_service = ServiceRegistration::open()?;
-        let old_path = base.join("1.2.0").join("desjanjador-service.exe");
         let configured = registered_service.binary()?;
-        if configured.eq_ignore_ascii_case(&format!("\"{}\"", old_path.display())) {
+        let old_path = UPGRADABLE_SERVICE_VERSIONS
+            .iter()
+            .map(|version| base.join(version).join("desjanjador-service.exe"))
+            .find(|path| configured.eq_ignore_ascii_case(&format!("\"{}\"", path.display())));
+        if let Some(old_path) = old_path {
+            start_service(&sc)?;
             if status().map_err(io::Error::other)?.state
                 != fio_core::state::ConnectionState::Disconnected
             {
@@ -508,11 +513,11 @@ impl Drop for ServiceRegistration {
 
 pub fn ensure_service() -> Result<Box<StatusReport>, String> {
     if let Ok(status) = status() {
-        if status.build.version != "1.2.0" || status.dry_run {
+        if !UPGRADABLE_SERVICE_VERSIONS.contains(&status.build.version.as_str()) || status.dry_run {
             return compatible(status);
         }
         if status.state != fio_core::state::ConnectionState::Disconnected {
-            return Err("Desconecte o portátil 1.2.0 antes de atualizar.".into());
+            return Err("Pare a conexão no desjanjador anterior antes de atualizar.".into());
         }
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

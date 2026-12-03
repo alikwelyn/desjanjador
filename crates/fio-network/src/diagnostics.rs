@@ -254,7 +254,7 @@ pub fn collect(
         }
         None => "nenhum handshake registrado".into(),
     };
-    let timeout_secs = (config.engine.handshake_timeout_ms / 1000).max(1) as i64;
+    let timeout_secs = engine_status.handshake_max_age_secs(config.engine.handshake_timeout_ms);
     let handshake_ok = match engine_status.last_handshake_unix {
         Some(at) => fio_core::events::now_unix() - at <= timeout_secs,
         None => !engine_status.up,
@@ -609,6 +609,31 @@ mod tests {
         assert!(checks.iter().any(|c| c.id == "engine.handshake" && c.ok));
         assert!(checks.iter().any(|c| c.id == "config.profile" && !c.ok));
         assert!(checks.iter().all(|c| !c.label.is_empty()));
+    }
+
+    #[test]
+    fn wireguard_aceita_handshake_entre_renovacoes() {
+        let config = Config::default();
+        let server = ServerSummary::default();
+        let now = fio_core::events::now_unix();
+        for (handshake, expected) in [
+            (Some(now - 41), true),
+            (Some(now - 181), false),
+            (None, false),
+        ] {
+            let status = EngineStatus {
+                kind: crate::engine::EngineKind::WireGuard,
+                up: true,
+                last_handshake_unix: handshake,
+                ..EngineStatus::default()
+            };
+            let checks = collect(&status, &server, &config);
+            let check = checks
+                .iter()
+                .find(|check| check.id == "engine.handshake")
+                .unwrap();
+            assert_eq!(check.ok, expected, "{}", check.detail);
+        }
     }
 
     #[test]

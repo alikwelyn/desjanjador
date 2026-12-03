@@ -234,6 +234,17 @@ pub struct EngineStatus {
     pub last_error: Option<String>,
 }
 
+impl EngineStatus {
+    pub fn handshake_max_age_secs(&self, configured_timeout_ms: u64) -> i64 {
+        let configured_secs = (configured_timeout_ms / 1000).max(1) as i64;
+        if self.kind == EngineKind::WireGuard {
+            // WireGuard normally rekeys around 120 s and rejects session keys at 180 s.
+            return configured_secs.max(180);
+        }
+        configured_secs
+    }
+}
+
 impl Default for EngineStatus {
     fn default() -> Self {
         Self {

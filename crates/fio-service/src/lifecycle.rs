@@ -12,8 +12,8 @@
 //!   antes de aceitar qualquer comando.
 //! * **Reconexão com backoff** — 1, 2, 4, 8, 16, 30, 30… segundos, com jitter,
 //!   no máximo [`MAX_RECONNECT_ATTEMPTS`] tentativas, depois `Error`.
-//! * **Watchdog** — handshake ausente além de `handshake_timeout_ms` enquanto
-//!   `Connected` → `Degraded`; perda total do túnel → rollback e reconexão.
+//! * **Watchdog** — handshake ausente ou antigo enquanto `Connected` →
+//!   `Degraded`; perda total do túnel → rollback e reconexão.
 //! * **Portão de atualização** — consultado *antes* de conectar.
 //! * **Serialização total** — um `Mutex` cobre o estado e as operações de rede,
 //!   então nunca há duas aplicações de rota concorrentes. O custo honesto é
@@ -1312,8 +1312,7 @@ impl Lifecycle {
             return WatchdogAction::Nothing;
         }
         let status = inner.net.status();
-        let timeout_ms = inner.config.engine.handshake_timeout_ms.max(1000);
-        let timeout_secs = (timeout_ms / 1000).max(1) as i64;
+        let timeout_secs = status.handshake_max_age_secs(inner.config.engine.handshake_timeout_ms);
 
         // 1) Túnel caiu por fora: rollback + reconexão.
         if !status.up {

@@ -72,7 +72,7 @@ pub fn post_json(url: &str, body: &str, opts: &HttpOptions) -> FioResult<HttpRes
 pub fn get_text(url: &str, opts: &HttpOptions) -> FioResult<String> {
     let r = get(url, opts)?;
     if !r.is_success() {
-        return Err(FioError::Ipc(format!(
+        return Err(FioError::Network(format!(
             "GET {url} retornou HTTP {}",
             r.status
         )));
@@ -84,7 +84,7 @@ pub fn get_text(url: &str, opts: &HttpOptions) -> FioResult<String> {
 pub fn post_json_text(url: &str, body: &str, opts: &HttpOptions) -> FioResult<String> {
     let r = post_json(url, body, opts)?;
     if !r.is_success() {
-        return Err(FioError::Ipc(format!(
+        return Err(FioError::Network(format!(
             "POST {url} retornou HTTP {}: {}",
             r.status,
             fio_core::sanitize::truncate(&r.text(), 200)
@@ -123,7 +123,7 @@ fn parse_target(url: &str) -> FioResult<Target> {
         return split_host(rest, false);
     }
     if url.starts_with("//") {
-        return Err(FioError::Ipc("URL sem esquema (use https://)".into()));
+        return Err(FioError::Network("URL sem esquema (use https://)".into()));
     }
     // Caminho local relativo/absoluto é aceito para testes e para o modo
     // "manifesto local" usado na demonstração de atualização obrigatória.
@@ -136,13 +136,13 @@ fn split_host(rest: &str, secure: bool) -> FioResult<Target> {
         None => (rest, "/"),
     };
     if authority.is_empty() {
-        return Err(FioError::Ipc("URL sem host".into()));
+        return Err(FioError::Network("URL sem host".into()));
     }
     let (host, port) = match authority.rsplit_once(':') {
         Some((h, p)) => (
             h.to_string(),
             p.parse::<u16>()
-                .map_err(|_| FioError::Ipc(format!("porta inválida em {authority:?}")))?,
+                .map_err(|_| FioError::Network(format!("porta inválida em {authority:?}")))?,
         ),
         None => (authority.to_string(), if secure { 443 } else { 80 }),
     };
@@ -179,7 +179,7 @@ fn request(
 fn local_read(path: &str, opts: &HttpOptions) -> FioResult<HttpResponse> {
     let bytes = std::fs::read(path)?;
     if bytes.len() > opts.max_bytes {
-        return Err(FioError::Ipc(format!(
+        return Err(FioError::Network(format!(
             "arquivo local excede {} bytes",
             opts.max_bytes
         )));
@@ -233,7 +233,7 @@ mod winhttp {
     pub fn last_error(what: &str) -> FioError {
         // SAFETY: GetLastError é thread-local e sempre seguro.
         let code = unsafe { GetLastError() };
-        FioError::Ipc(format!(
+        FioError::Network(format!(
             "{what} falhou (Win32 {code}: {})",
             std::io::Error::from_raw_os_error(code as i32)
         ))
@@ -380,7 +380,7 @@ mod winhttp {
             }
             body_bytes.extend_from_slice(&chunk[..read as usize]);
             if body_bytes.len() > opts.max_bytes {
-                return Err(FioError::Ipc(format!(
+                return Err(FioError::Network(format!(
                     "resposta excede o limite de {} bytes",
                     opts.max_bytes
                 )));

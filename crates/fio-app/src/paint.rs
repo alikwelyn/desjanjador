@@ -575,7 +575,10 @@ fn draw_footer(canvas: &Canvas, view: &View, layout: &Layout, fonts: &Fonts) {
             );
         }
     }
-    if let Some(notice) = &view.notice {
+    // Com banner de atualização o espaço livre encolhe: não desenhar texto que
+    // ficaria cortado pelo botão principal (bug visual visto na captura real).
+    let notice_fits = layout.notice.height() >= 12;
+    if let Some(notice) = view.notice.as_ref().filter(|_| notice_fits) {
         canvas.text(
             notice,
             layout.notice,
@@ -583,7 +586,7 @@ fn draw_footer(canvas: &Canvas, view: &View, layout: &Layout, fonts: &Fonts) {
             PALETTE.text_dim,
             Align::Left,
         );
-    } else if let Some(note) = &view.diagnostics_note {
+    } else if let Some(note) = view.diagnostics_note.as_ref().filter(|_| notice_fits) {
         canvas.text(
             note,
             layout.notice,

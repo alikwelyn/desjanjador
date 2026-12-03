@@ -38,6 +38,9 @@ pub enum FioError {
     #[error("falha de IPC: {0}")]
     Ipc(String),
 
+    #[error("falha de rede: {0}")]
+    Network(String),
+
     #[error("falha do serviço: {0}")]
     Service(String),
 
@@ -70,6 +73,7 @@ impl FioError {
             FioError::Engine(_) => "engine_failure",
             FioError::Policy(_) => "policy_failure",
             FioError::Ipc(_) => "ipc_failure",
+            FioError::Network(_) => "network_error",
             FioError::Service(_) => "service_failure",
             FioError::InvalidTransition { .. } => "invalid_transition",
             FioError::NotSupported(_) => "not_supported",
@@ -85,6 +89,7 @@ impl FioError {
             FioError::Io(_)
                 | FioError::Engine(_)
                 | FioError::Ipc(_)
+                | FioError::Network(_)
                 | FioError::Timeout(_)
                 | FioError::Service(_)
         )

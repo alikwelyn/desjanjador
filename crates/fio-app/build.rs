@@ -49,7 +49,7 @@ STYLE 0x80C808C0
 CAPTION "Ativar desjanjador"
 FONT 9, "Segoe UI"
 BEGIN
-    LTEXT "Cole seu convite DJ2-:", -1, 10, 10, 260, 10
+    LTEXT "", 1003, 10, 10, 260, 10
     EDITTEXT 1001, 10, 26, 260, 15, 0x50810080
     LTEXT "", 1002, 10, 48, 260, 22
     DEFPUSHBUTTON "Ativar", 1, 155, 76, 55, 14

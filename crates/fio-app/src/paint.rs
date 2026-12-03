@@ -16,7 +16,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 
 use crate::layout::{Body, HitArea, Layout, Rect};
 use crate::theme::{Color, Fonts, Metrics, Palette, PALETTE};
-use crate::view::{Action, CheckView, Row, Tone, View};
+use crate::view::{Action, CheckView, Tone, View};
 
 /// Alinhamento horizontal do texto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -299,24 +299,21 @@ impl Canvas {
     }
 }
 
-fn tone_color(tone: Tone) -> Option<Color> {
-    match tone {
-        Tone::Ok => Some(PALETTE.green),
-        Tone::Warn => Some(PALETTE.amber),
-        Tone::Bad => Some(PALETTE.red),
-        Tone::Neutral => None,
-    }
-}
-
 fn button_colors(action: Action) -> (Color, Color, Color, Color) {
     match action {
+        Action::Connect => (
+            Color::rgb(0xA8E9BE),
+            Color::rgb(0xC4F4D2),
+            Color::rgb(0x84D5A2),
+            Color::rgb(0x10241A),
+        ),
         Action::Update => (
             PALETTE.amber,
             PALETTE.amber.blend(PALETTE.text, 0.22),
             PALETTE.amber.blend(PALETTE.bg, 0.28),
             PALETTE.bg,
         ),
-        Action::Disconnect | Action::Back => (
+        Action::Disconnect | Action::Back | Action::Diagnostics => (
             PALETTE.panel_alt,
             PALETTE.panel_alt.blend(PALETTE.text, 0.10),
             PALETTE.panel_alt.blend(PALETTE.bg, 0.35),
@@ -343,13 +340,18 @@ fn draw_button(
     metrics: Metrics,
 ) {
     let radius = metrics.s(12);
+    let font = if matches!(action, Action::Connect | Action::Disconnect) {
+        fonts.state
+    } else {
+        fonts.button
+    };
     if !enabled {
         canvas.fill_round(rect, radius, PALETTE.button_disabled);
         canvas.stroke_round(rect, radius, PALETTE.border, metrics.s(1));
         canvas.text(
             label,
             rect,
-            fonts.button,
+            font,
             PALETTE.button_text_disabled,
             Align::Center,
         );
@@ -363,7 +365,10 @@ fn draw_button(
     } else {
         base
     };
-    let is_flat = matches!(action, Action::Disconnect | Action::Back);
+    let is_flat = matches!(
+        action,
+        Action::Disconnect | Action::Back | Action::Diagnostics
+    );
     canvas.fill_round(rect, radius, background);
     if is_flat {
         canvas.stroke_round(
@@ -375,7 +380,7 @@ fn draw_button(
             metrics.s(1),
         );
     }
-    canvas.text(label, rect, fonts.button, text, Align::Center);
+    canvas.text(label, rect, font, text, Align::Center);
 }
 
 fn draw_banner(canvas: &Canvas, view: &View, layout: &Layout, fonts: &Fonts, metrics: Metrics) {
@@ -466,38 +471,6 @@ fn draw_logo(canvas: &Canvas, view: &View, layout: &Layout, fonts: &Fonts) {
     );
 }
 
-fn draw_rows(canvas: &Canvas, rows: &[Row], layout: &Layout, fonts: &Fonts, metrics: Metrics) {
-    let radius = metrics.s(10);
-    canvas.fill_round(layout.rows_panel, radius, PALETTE.panel);
-    canvas.stroke_round(layout.rows_panel, radius, PALETTE.border, metrics.s(1));
-    for (row, rect) in rows.iter().zip(layout.rows.iter()) {
-        canvas.text(
-            &row.label,
-            Rect::new(
-                rect.left,
-                rect.top,
-                rect.left + rect.width() / 2,
-                rect.bottom,
-            ),
-            fonts.body,
-            PALETTE.text_dim,
-            Align::Left,
-        );
-        let value_width = canvas.measure(&row.value, fonts.body_strong);
-        let dot_x = rect.right - value_width - metrics.s(14);
-        if let Some(color) = tone_color(row.tone) {
-            canvas.circle(dot_x, rect.center_y(), metrics.s(7), color);
-        }
-        canvas.text(
-            &row.value,
-            *rect,
-            fonts.body_strong,
-            PALETTE.text,
-            Align::Right,
-        );
-    }
-}
-
 fn draw_checks(
     canvas: &Canvas,
     checks: &[CheckView],
@@ -517,14 +490,20 @@ fn draw_checks(
             rect.left + metrics.s(16),
             rect.center_y() + metrics.s(8),
         );
-        let color = if check.ok {
+        let color = if check.ok == Some(true) {
             PALETTE.green.blend(PALETTE.bg, 0.55)
         } else {
-            PALETTE.red.blend(PALETTE.bg, 0.55)
+            if check.ok == Some(false) {
+                PALETTE.red.blend(PALETTE.bg, 0.55)
+            } else {
+                PALETTE.panel_alt
+            }
         };
         canvas.circle(dot.center_x(), dot.center_y(), metrics.s(16), color);
-        canvas.check_mark(dot, check.ok, PALETTE.bg);
-        let label_right = rect.left + (rect.width() * 55 / 100);
+        if let Some(ok) = check.ok {
+            canvas.check_mark(dot, ok, PALETTE.bg);
+        }
+        let label_right = rect.left + (rect.width() * 48 / 100);
         canvas.text(
             &check.label,
             Rect::new(
@@ -546,7 +525,7 @@ fn draw_checks(
                 rect.bottom,
             ),
             fonts.small,
-            if check.ok {
+            if check.ok != Some(false) {
                 PALETTE.text_dim
             } else {
                 PALETTE.red
@@ -631,6 +610,19 @@ pub fn draw(
 
     if view.body == Body::Main {
         draw_logo(canvas, view, layout, fonts);
+        let card = layout.rows_panel;
+        canvas.fill_round(card, metrics.s(14), PALETTE.panel);
+        canvas.stroke_round(card, metrics.s(14), PALETTE.border, metrics.s(1));
+        canvas.fill_round(
+            Rect::from_xywh(
+                card.left + metrics.s(7),
+                card.top + metrics.s(16),
+                metrics.s(3),
+                card.height().saturating_sub(metrics.s(32)),
+            ),
+            metrics.s(2),
+            view.accent,
+        );
         canvas.text(
             &view.state_label,
             layout.state,
@@ -651,7 +643,6 @@ pub fn draw(
             PALETTE.separator,
             metrics.s(1),
         );
-        draw_rows(canvas, &view.rows, layout, fonts, metrics);
     } else {
         canvas.text(
             "Diagnóstico",
@@ -661,7 +652,7 @@ pub fn draw(
             Align::Left,
         );
         canvas.text(
-            "Verificações do serviço, da rede e da atualização",
+            "Confira a preparação e a conexão do aplicativo.",
             layout.tagline,
             fonts.subtitle,
             PALETTE.text_dim,
@@ -723,12 +714,6 @@ mod tests {
         let (disconnect, _, _, _) = button_colors(Action::Disconnect);
         assert_ne!(connect, update);
         assert_ne!(connect, disconnect);
-    }
-
-    #[test]
-    fn tons_neutros_nao_desenham_ponto() {
-        assert!(tone_color(Tone::Neutral).is_none());
-        assert!(tone_color(Tone::Ok).is_some());
     }
 
     #[test]

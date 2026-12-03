@@ -1,106 +1,101 @@
-//! Caixa nativa de ativação, integrada ao laço de mensagens da janela.
-
-use std::{cell::Cell, ptr::null, sync::Arc};
-
-use crate::window::{EventBus, UiEvent};
+//! A ativação antecede a criação da janela e da bandeja.
+use std::{
+    ptr::{null, null_mut},
+    sync::mpsc::{self, Receiver, TryRecvError},
+};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateDialogParamW, DestroyWindow, GetDlgItemTextW, GetWindowLongPtrW, IsDialogMessageW,
-    SetDlgItemTextW, SetForegroundWindow, SetWindowLongPtrW, ShowWindow, IDCANCEL, IDOK, MSG,
-    SW_SHOW, WM_CLOSE, WM_COMMAND, WM_INITDIALOG, WM_NCDESTROY,
+    DialogBoxParamW, EndDialog, GetDlgItem, GetDlgItemTextW, GetWindowLongPtrW, KillTimer,
+    SetDlgItemTextW, SetTimer, SetWindowLongPtrW, IDCANCEL, IDOK, WM_CLOSE, WM_COMMAND,
+    WM_INITDIALOG, WM_TIMER,
 };
+
+use crate::portable::{self, ActivationError};
 
 const DIALOG_ID: usize = 102;
 const CODE_FIELD: i32 = 1001;
 const MESSAGE_FIELD: i32 = 1002;
+const LABEL_FIELD: i32 = 1003;
 const DIALOG_USER: i32 = (2 * size_of::<isize>()) as i32;
+const RESULT_TIMER: usize = 1;
+const MAX_ATTEMPTS: u8 = 3;
 
-#[derive(Clone)]
-pub struct Invite(pub String);
+type Verification = Result<(), ActivationError>;
 
-impl std::fmt::Debug for Invite {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Invite([omitido])")
+struct Activation {
+    remaining: u8,
+    response: Option<Receiver<Verification>>,
+    verify: fn(String) -> Verification,
+}
+
+impl Activation {
+    fn new(verify: fn(String) -> Verification) -> Self {
+        Self {
+            remaining: MAX_ATTEMPTS,
+            response: None,
+            verify,
+        }
+    }
+
+    fn record_invalid(&mut self) -> bool {
+        self.remaining = self.remaining.saturating_sub(1);
+        self.remaining == 0
     }
 }
 
-thread_local! {
-    static ACTIVE: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Activated,
+    Closed,
 }
 
-pub fn open(owner: HWND, bus: Arc<EventBus>) -> Result<(), &'static str> {
-    let current = ACTIVE.get();
-    if !current.is_null() {
-        // SAFETY: a janela é retirada de ACTIVE no WM_NCDESTROY.
-        unsafe { SetForegroundWindow(current) };
-        return Ok(());
-    }
-
-    let dialog = create(owner, bus)?;
-    ACTIVE.set(dialog);
-    // SAFETY: o HWND acaba de ser criado.
-    unsafe {
-        ShowWindow(dialog, SW_SHOW);
-        SetForegroundWindow(dialog);
-    }
-    Ok(())
-}
-
-fn create(owner: HWND, bus: Arc<EventBus>) -> Result<HWND, &'static str> {
-    let mut state = Some(bus);
-    // SAFETY: WM_INITDIALOG recebe o ponteiro durante a chamada síncrona e
-    // transfere o Arc para o diálogo. O diálogo pertence à thread atual.
-    let dialog = unsafe {
-        CreateDialogParamW(
+pub fn run() -> Result<Outcome, &'static str> {
+    let mut activation = Activation::new(portable::activate_invite);
+    // SAFETY: a chamada modal mantém a referência válida até o diálogo fechar.
+    let result = unsafe {
+        DialogBoxParamW(
             GetModuleHandleW(null()),
             DIALOG_ID as *const u16,
-            owner,
+            null_mut(),
             Some(dialog_proc),
-            &mut state as *mut Option<Arc<EventBus>> as LPARAM,
+            &mut activation as *mut Activation as LPARAM,
         )
     };
-    if dialog.is_null() {
-        return Err("Não foi possível abrir o campo de ativação.");
-    }
-
-    Ok(dialog)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, SendMessageW};
-
-    #[test]
-    fn native_field_keeps_invalid_input_open_then_submits_a_code() {
-        let bus = Arc::new(EventBus::new());
-        let dialog = create(std::ptr::null_mut(), Arc::clone(&bus)).expect("recurso do diálogo");
-        let invalid: Vec<_> = "vps.codigo"
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
-        let code = "DJ2-1234567890abcdefghijklmnopqrstuv";
-        let valid: Vec<_> = code.encode_utf16().chain(std::iter::once(0)).collect();
-
-        // SAFETY: o teste usa um diálogo real da thread atual, sem exibi-lo.
-        unsafe {
-            assert_ne!(SetDlgItemTextW(dialog, CODE_FIELD, invalid.as_ptr()), 0);
-            SendMessageW(dialog, WM_COMMAND, IDOK as WPARAM, 0);
-            assert_ne!(IsWindow(dialog), 0);
-            assert!(bus.drain().is_empty());
-            assert_ne!(SetDlgItemTextW(dialog, CODE_FIELD, valid.as_ptr()), 0);
-            SendMessageW(dialog, WM_COMMAND, IDOK as WPARAM, 0);
-            assert_eq!(IsWindow(dialog), 0);
-        }
-        assert!(matches!(bus.drain().as_slice(), [UiEvent::Activate(invite)] if invite.0 == code));
+    match result {
+        -1 => Err("Não foi possível abrir a ativação."),
+        value if value == IDOK as isize => Ok(Outcome::Activated),
+        _ => Ok(Outcome::Closed),
     }
 }
 
-pub fn process_message(message: &MSG) -> bool {
-    let dialog = ACTIVE.get();
-    // SAFETY: o diálogo pertence à thread atual e é desregistrado ao destruir.
-    !dialog.is_null() && unsafe { IsDialogMessageW(dialog, message) != 0 }
+fn text(dialog: HWND, field: i32, value: &str) {
+    let units: Vec<_> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: o texto UTF-16 é válido até SetDlgItemTextW retornar.
+    unsafe { SetDlgItemTextW(dialog, field, units.as_ptr()) };
+}
+
+fn busy(dialog: HWND, pending: bool) {
+    // SAFETY: os controles pertencem ao diálogo que está processando a mensagem.
+    unsafe {
+        EnableWindow(GetDlgItem(dialog, CODE_FIELD), i32::from(!pending));
+        EnableWindow(GetDlgItem(dialog, IDOK), i32::from(!pending));
+    }
+}
+
+fn wrong(dialog: HWND, state: &mut Activation) {
+    if state.record_invalid() {
+        // SAFETY: encerra apenas o diálogo modal atual.
+        unsafe { EndDialog(dialog, IDCANCEL as isize) };
+    } else {
+        let hint = if state.remaining == 1 {
+            "Código inválido. Resta 1 tentativa.".into()
+        } else {
+            format!("Código inválido. Restam {} tentativas.", state.remaining)
+        };
+        text(dialog, MESSAGE_FIELD, &hint);
+    }
 }
 
 unsafe extern "system" fn dialog_proc(
@@ -109,60 +104,97 @@ unsafe extern "system" fn dialog_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> isize {
-    // SAFETY: as mensagens e handles são fornecidos pelo gerenciador de diálogos.
-    // O Arc é instalado uma vez no WM_INITDIALOG e recuperado no WM_NCDESTROY.
+    // SAFETY: o estado vive na pilha de run durante todo o laço modal, e somente
+    // a thread da interface o acessa. O worker devolve os resultados pelo canal.
     unsafe {
-        match message {
-            WM_INITDIALOG => {
-                let state = &mut *(lparam as *mut Option<Arc<EventBus>>);
-                if let Some(bus) = state.take() {
-                    SetWindowLongPtrW(dialog, DIALOG_USER, Arc::into_raw(bus) as isize);
-                }
-                1
-            }
-            WM_COMMAND if wparam as u16 as i32 == IDOK => {
-                let mut buffer = [0u16; 160];
-                let len =
-                    GetDlgItemTextW(dialog, CODE_FIELD, buffer.as_mut_ptr(), buffer.len() as i32);
-                let input = String::from_utf16_lossy(&buffer[..len as usize]);
-                match fio_core::activation::invite_code(&input) {
-                    Ok(code) => {
-                        let bus = GetWindowLongPtrW(dialog, DIALOG_USER) as *const EventBus;
-                        if !bus.is_null() {
-                            (&*bus).push(UiEvent::Activate(Invite(code.to_owned())));
-                        }
-                        DestroyWindow(dialog);
-                    }
-                    Err(error) => {
-                        let message = error.to_string();
-                        let detail = message
-                            .strip_prefix("configuração inválida: ")
-                            .unwrap_or(&message);
-                        let message: Vec<_> =
-                            detail.encode_utf16().chain(std::iter::once(0)).collect();
-                        SetDlgItemTextW(dialog, MESSAGE_FIELD, message.as_ptr());
-                    }
-                }
-                1
-            }
-            WM_COMMAND if wparam as u16 as i32 == IDCANCEL => {
-                DestroyWindow(dialog);
-                1
-            }
-            WM_CLOSE => {
-                DestroyWindow(dialog);
-                1
-            }
-            WM_NCDESTROY => {
-                ACTIVE.set(std::ptr::null_mut());
-                let bus = GetWindowLongPtrW(dialog, DIALOG_USER) as *const EventBus;
-                if !bus.is_null() {
-                    SetWindowLongPtrW(dialog, DIALOG_USER, 0);
-                    drop(Arc::from_raw(bus));
-                }
-                0
-            }
-            _ => 0,
+        if message == WM_INITDIALOG {
+            SetWindowLongPtrW(dialog, DIALOG_USER, lparam);
+            text(dialog, LABEL_FIELD, "Código de invite");
+            return 1;
         }
+        if message == WM_CLOSE || (message == WM_COMMAND && wparam as u16 as i32 == IDCANCEL) {
+            KillTimer(dialog, RESULT_TIMER);
+            EndDialog(dialog, IDCANCEL as isize);
+            return 1;
+        }
+        let state = GetWindowLongPtrW(dialog, DIALOG_USER) as *mut Activation;
+        let Some(state) = state.as_mut() else {
+            return 0;
+        };
+        if message == WM_COMMAND && wparam as u16 as i32 == IDOK {
+            if state.response.is_some() {
+                return 1;
+            }
+            let mut buffer = [0u16; 160];
+            let length =
+                GetDlgItemTextW(dialog, CODE_FIELD, buffer.as_mut_ptr(), buffer.len() as i32);
+            let input = String::from_utf16_lossy(&buffer[..length as usize]);
+            match fio_core::activation::invite_code(&input) {
+                Ok(code) => {
+                    let code = code.to_owned();
+                    let (sender, receiver) = mpsc::channel();
+                    let verify = state.verify;
+                    if SetTimer(dialog, RESULT_TIMER, 100, None) != 0 {
+                        let worker = std::thread::Builder::new().spawn(move || {
+                            let _ = sender.send(verify(code));
+                        });
+                        if worker.is_ok() {
+                            state.response = Some(receiver);
+                            busy(dialog, true);
+                            text(dialog, MESSAGE_FIELD, "Preparando o desjanjador…");
+                            return 1;
+                        }
+                        KillTimer(dialog, RESULT_TIMER);
+                    }
+                    text(
+                        dialog,
+                        MESSAGE_FIELD,
+                        "Não foi possível iniciar. Tente novamente.",
+                    );
+                }
+                Err(_) => wrong(dialog, state),
+            }
+            return 1;
+        }
+        if message == WM_TIMER && wparam == RESULT_TIMER {
+            let Some(result) = state.response.as_ref().map(Receiver::try_recv) else {
+                return 1;
+            };
+            if matches!(result, Err(TryRecvError::Empty)) {
+                return 1;
+            }
+            state.response = None;
+            KillTimer(dialog, RESULT_TIMER);
+            busy(dialog, false);
+            match result {
+                Ok(Ok(())) => {
+                    EndDialog(dialog, IDOK as isize);
+                }
+                Ok(Err(ActivationError::InvalidInvite)) => wrong(dialog, state),
+                Ok(Err(ActivationError::Unavailable(message))) => {
+                    text(dialog, MESSAGE_FIELD, &message)
+                }
+                Err(_) => text(
+                    dialog,
+                    MESSAGE_FIELD,
+                    "A ativação foi interrompida. Tente novamente.",
+                ),
+            }
+            return 1;
+        }
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closes_after_exactly_three_wrong_attempts() {
+        let mut state = Activation::new(|_| Ok(()));
+        assert!(!state.record_invalid());
+        assert!(!state.record_invalid());
+        assert!(state.record_invalid());
     }
 }

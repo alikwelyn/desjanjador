@@ -30,8 +30,6 @@ pub enum MenuCommand {
     Open,
     ToggleConnection,
     Diagnostics,
-    ImportProfile,
-    ActivateProfile,
     Quit,
 }
 
@@ -41,9 +39,7 @@ impl MenuCommand {
             MenuCommand::Open => 1,
             MenuCommand::ToggleConnection => 2,
             MenuCommand::Diagnostics => 3,
-            MenuCommand::ImportProfile => 4,
             MenuCommand::Quit => 5,
-            MenuCommand::ActivateProfile => 6,
         }
     }
 
@@ -52,9 +48,7 @@ impl MenuCommand {
             1 => Some(MenuCommand::Open),
             2 => Some(MenuCommand::ToggleConnection),
             3 => Some(MenuCommand::Diagnostics),
-            4 => Some(MenuCommand::ImportProfile),
             5 => Some(MenuCommand::Quit),
-            6 => Some(MenuCommand::ActivateProfile),
             _ => None,
         }
     }
@@ -219,9 +213,9 @@ pub fn show_menu(hwnd: HWND, state: ConnectionState, blocking_update: bool) -> O
         let toggle_label = if blocking_update {
             "Atualizar agora".to_string()
         } else if state.can_disconnect() {
-            "Desconectar".to_string()
+            "Parar".to_string()
         } else {
-            "Conectar".to_string()
+            "Iniciar".to_string()
         };
         let toggle = wide(&toggle_label);
         let toggle_flags = if !blocking_update && !state.can_connect() && !state.can_disconnect() {
@@ -243,20 +237,6 @@ pub fn show_menu(hwnd: HWND, state: ConnectionState, blocking_update: bool) -> O
             MF_STRING,
             MenuCommand::Diagnostics.id(),
             diag.as_ptr(),
-        );
-        let activate = wide("Ativar com código…");
-        AppendMenuW(
-            menu,
-            MF_STRING,
-            MenuCommand::ActivateProfile.id(),
-            activate.as_ptr(),
-        );
-        let import = wide("Importar perfil…");
-        AppendMenuW(
-            menu,
-            MF_STRING,
-            MenuCommand::ImportProfile.id(),
-            import.as_ptr(),
         );
 
         AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
@@ -300,7 +280,6 @@ mod tests {
             MenuCommand::Open,
             MenuCommand::ToggleConnection,
             MenuCommand::Diagnostics,
-            MenuCommand::ImportProfile,
             MenuCommand::Quit,
         ] {
             assert_eq!(MenuCommand::from_id(command.id()), Some(command));

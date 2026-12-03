@@ -166,10 +166,14 @@ fn main() -> ExitCode {
         return run_report(&note, &cli.report_out, cli.webhook.as_deref());
     }
 
-    if portable::embedded() {
-        if let Err(message) = portable::ensure_service() {
-            portable::notify(std::ptr::null_mut(), &message);
-            return ExitCode::FAILURE;
+    if !portable::status().is_ok_and(|status| portable::is_activated(&status)) {
+        match activation_dialog::run() {
+            Ok(activation_dialog::Outcome::Activated) => {}
+            Ok(activation_dialog::Outcome::Closed) => return ExitCode::SUCCESS,
+            Err(message) => {
+                portable::notify(std::ptr::null_mut(), message);
+                return ExitCode::FAILURE;
+            }
         }
     }
     let code = window::run(cli.debug_ipc, false);

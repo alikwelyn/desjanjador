@@ -44,6 +44,20 @@ pub fn embedded() -> bool {
     PAYLOAD.is_some()
 }
 
+pub fn components_available() -> bool {
+    known_program_files().is_ok_and(|root| {
+        [
+            root.join("desjanjador-portable")
+                .join(fio_core::version::VERSION),
+            root.join("desjanjador"),
+        ]
+        .iter()
+        .any(|dir| {
+            dir.join("wireguard.dll").is_file() && dir.join("desjanjador-service.exe").is_file()
+        })
+    })
+}
+
 fn wide(text: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     text.as_ref()
         .encode_wide()
@@ -105,14 +119,41 @@ pub fn activate_stdin() -> Result<(), String> {
     activate(code)
 }
 
-pub fn needs_activation(status: &StatusReport) -> bool {
-    embedded()
-        && status.service_running
-        && !status
+pub fn is_activated(status: &StatusReport) -> bool {
+    status.service_running
+        && !status.dry_run
+        && status
             .profile_id
             .as_deref()
             .and_then(|id| id.strip_prefix("pc-"))
             .is_some_and(|slot| slot.len() == 2 && matches!(slot.parse::<u8>(), Ok(1..=10)))
+}
+
+#[derive(Debug)]
+pub enum ActivationError {
+    InvalidInvite,
+    Unavailable(String),
+}
+
+pub fn activate_invite(code: String) -> Result<(), ActivationError> {
+    if embedded() {
+        ensure_service().map_err(ActivationError::Unavailable)?;
+    }
+    let wrap = |message| ActivationError::Unavailable(message);
+    let mut client = PipeClient::connect(1500).map_err(|error| wrap(error.message))?;
+    call(&mut client, 1, &hello()).map_err(wrap)?;
+    let reply = client
+        .request(2, &Request::ActivateProfile { code })
+        .map_err(|error| wrap(error.message))?;
+    match reply.res {
+        IpcResult::Ok(Response::Accepted { .. }) => Ok(()),
+        IpcResult::Err(error) if error.code == "config_invalid" => {
+            Err(ActivationError::InvalidInvite)
+        }
+        _ => Err(ActivationError::Unavailable(
+            "Não foi possível ativar agora. Confira sua internet e tente novamente.".into(),
+        )),
+    }
 }
 
 fn known_program_files() -> io::Result<PathBuf> {

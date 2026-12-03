@@ -165,7 +165,6 @@ pub struct Fonts {
     pub banner: HFONT,
     pub banner_detail: HFONT,
     pub small: HFONT,
-    pub face: String,
 }
 
 /// Famílias preferidas, em ordem de preferência.
@@ -300,7 +299,6 @@ impl Fonts {
                 banner,
                 banner_detail,
                 small,
-                face,
             };
             fonts.destroy();
             return Err(ThemeError::Font);
@@ -318,13 +316,7 @@ impl Fonts {
             banner,
             banner_detail,
             small,
-            face,
         })
-    }
-
-    /// Nome real da família usada (para o diagnóstico).
-    pub fn face(&self) -> &str {
-        &self.face
     }
 
     fn destroy(&mut self) {

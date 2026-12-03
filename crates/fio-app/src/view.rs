@@ -4,7 +4,7 @@
 //! textos e decisões de interface. Por isso todo o "o que aparece na tela" é
 //! testável sem janela, sem serviço e sem rede.
 
-use fio_core::ipc::{DiagnosticsReport, RouteKind, StatusReport};
+use fio_core::ipc::StatusReport;
 use fio_core::state::{ConnectionState, TrayState};
 
 use crate::layout::Body;
@@ -59,7 +59,8 @@ pub enum Action {
     Connect,
     Disconnect,
     Update,
-    SendReport,
+    SaveReport,
+    Diagnostics,
     Back,
     None,
 }
@@ -68,17 +69,8 @@ pub enum Action {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Neutral,
-    Ok,
     Warn,
     Bad,
-}
-
-/// Linha de status (`Servidor`, `RTT`, ...).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Row {
-    pub label: String,
-    pub value: String,
-    pub tone: Tone,
 }
 
 /// Faixa superior (atualização obrigatória ou aviso de checagem).
@@ -106,7 +98,7 @@ pub struct ButtonView {
 pub struct CheckView {
     pub label: String,
     pub detail: String,
-    pub ok: bool,
+    pub ok: Option<bool>,
 }
 
 /// Tudo o que a pintura precisa saber.
@@ -118,7 +110,6 @@ pub struct View {
     pub tagline: String,
     pub state_label: String,
     pub state_subtitle: String,
-    pub rows: Vec<Row>,
     pub checks: Vec<CheckView>,
     pub primary: ButtonView,
     pub secondary: Option<ButtonView>,
@@ -135,9 +126,9 @@ pub struct ViewInput<'a> {
     pub status: &'a StatusReport,
     pub gate: &'a UpdateGate,
     pub body: Body,
-    pub diagnostics: Option<&'a DiagnosticsReport>,
     pub diagnostics_error: Option<&'a str>,
     pub notice: Option<&'a str>,
+    pub components_available: bool,
 }
 
 /// `245 ms` ou `—` quando não há medição.
@@ -150,111 +141,11 @@ pub fn format_rtt(rtt: Option<u32>) -> String {
 
 /// Rodapé fixo: versão, natureza self-hosted e ausência de telemetria.
 pub fn footer_text(version: &str) -> String {
-    format!("v{version} · Self-hosted · Sem telemetria")
+    format!("v{version}")
 }
 
 /// Texto do aviso discreto de modo simulado.
 pub const DRY_RUN_LABEL: &str = "modo simulado";
-
-/// Valor da linha "Servidor".
-pub fn server_value(status: &StatusReport) -> String {
-    let endpoint = status.server.endpoint.trim();
-    if !status.service_running {
-        return if endpoint.is_empty() {
-            "Serviço parado".to_string()
-        } else {
-            format!("Serviço parado · {endpoint}")
-        };
-    }
-    match (status.server.online, endpoint.is_empty()) {
-        (true, false) => format!("Online · {endpoint}"),
-        (true, true) => "Online".to_string(),
-        (false, false) => format!("Offline · {endpoint}"),
-        (false, true) => "Offline".to_string(),
-    }
-}
-
-fn tone_for_route(kind: RouteKind) -> Tone {
-    match kind {
-        RouteKind::Direct => Tone::Ok,
-        RouteKind::Relay => Tone::Warn,
-        RouteKind::Blocked => Tone::Bad,
-        RouteKind::Unknown => Tone::Neutral,
-    }
-}
-
-/// Valor de uma linha de rota, procurando pelo nome entre as rotas reportadas.
-pub fn route_value(status: &StatusReport, keys: &[&str]) -> String {
-    for route in &status.routes {
-        let name = route.name.to_ascii_lowercase();
-        if keys.iter().any(|key| name.contains(key)) {
-            return route.kind.label_pt().to_string();
-        }
-    }
-    if status.relay_active {
-        "Via relay".to_string()
-    } else {
-        "Rota direta".to_string()
-    }
-}
-
-fn route_tone(status: &StatusReport, keys: &[&str]) -> Tone {
-    for route in &status.routes {
-        let name = route.name.to_ascii_lowercase();
-        if keys.iter().any(|key| name.contains(key)) {
-            return tone_for_route(route.kind);
-        }
-    }
-    Tone::Neutral
-}
-
-/// As cinco linhas de status da tela principal.
-pub fn status_rows(status: &StatusReport) -> Vec<Row> {
-    let server_tone = if !status.service_running {
-        Tone::Bad
-    } else if status.server.online {
-        Tone::Ok
-    } else if status.server.endpoint.trim().is_empty() {
-        Tone::Neutral
-    } else {
-        Tone::Bad
-    };
-    vec![
-        Row {
-            label: "Servidor".to_string(),
-            value: server_value(status),
-            tone: server_tone,
-        },
-        Row {
-            label: "RTT".to_string(),
-            value: format_rtt(status.server.rtt_ms),
-            tone: Tone::Neutral,
-        },
-        Row {
-            label: "Relay".to_string(),
-            value: if status.relay_active {
-                "Via relay".to_string()
-            } else {
-                "Inativo".to_string()
-            },
-            tone: if status.relay_active {
-                Tone::Warn
-            } else {
-                Tone::Neutral
-            },
-        },
-        Row {
-            label: "Jogos".to_string(),
-            value: route_value(status, &["jogo", "game"]),
-            tone: route_tone(status, &["jogo", "game"]),
-        },
-        Row {
-            label: "Internet".to_string(),
-            value: route_value(status, &["internet"]),
-            tone: route_tone(status, &["internet"]),
-        },
-    ]
-}
 
 /// Entradas para o texto do banner.
 pub struct BannerInput<'a> {
@@ -350,24 +241,22 @@ pub fn primary_button(gate: &UpdateGate, state: ConnectionState) -> ButtonView {
     }
     if state.can_disconnect() {
         return ButtonView {
-            label: "Desconectar".to_string(),
+            label: "PARAR".to_string(),
             action: Action::Disconnect,
             enabled: true,
         };
     }
     if state.can_connect() {
         return ButtonView {
-            label: "Conectar".to_string(),
+            label: "INICIAR".to_string(),
             action: Action::Connect,
             enabled: true,
         };
     }
-    let label = match state {
-        ConnectionState::Preparing => "Preparando…",
-        ConnectionState::Connecting => "Conectando…",
-        ConnectionState::Disconnecting => "Desconectando…",
-        ConnectionState::Recovering => "Recuperando…",
-        _ => "Aguarde…",
+    let label = if state == ConnectionState::Disconnecting {
+        "PARAR"
+    } else {
+        "INICIAR"
     };
     ButtonView {
         label: label.to_string(),
@@ -387,101 +276,50 @@ pub fn tray_state(gate: &UpdateGate, state: ConnectionState) -> TrayState {
     state.tray()
 }
 
-/// Idade legível a partir de um instante Unix.
-pub fn format_age(seconds: i64) -> String {
-    let seconds = seconds.max(0);
-    if seconds < 60 {
-        format!("há {seconds} s")
-    } else if seconds < 3_600 {
-        format!("há {} min", seconds / 60)
-    } else if seconds < 86_400 {
-        format!("há {} h", seconds / 3_600)
-    } else {
-        format!("há {} dias", seconds / 86_400)
-    }
-}
-
-/// Quando a última verificação de atualização aconteceu.
-pub fn last_update_check_text(checked_unix: Option<i64>, now_unix: i64) -> String {
-    match checked_unix {
-        Some(at) if at > 0 => format_age(now_unix.saturating_sub(at)),
-        _ => "nunca verificada".to_string(),
-    }
-}
-
-/// Linhas de resumo que complementam os checks vindos do serviço.
-fn summary_checks(input: &ViewInput<'_>) -> Vec<CheckView> {
-    let status = input.status;
-    let engine_detail = match &status.engine.adapter {
-        Some(adapter) if !adapter.is_empty() => format!("{} · {adapter}", engine_label(status)),
-        _ => engine_label(status),
-    };
-    vec![
-        CheckView {
-            label: "Estado".to_string(),
-            detail: status.state.label_pt().to_string(),
-            ok: !matches!(status.state, ConnectionState::Error),
-        },
-        CheckView {
-            label: "Motor".to_string(),
-            detail: engine_detail,
-            ok: status.engine.tunnel_up || !status.state.has_tunnel(),
-        },
-        CheckView {
-            label: "Servidor".to_string(),
-            detail: server_value(status),
-            ok: status.server.online,
-        },
-        CheckView {
-            label: "Rotas".to_string(),
-            detail: if status.routes.is_empty() {
-                "nenhuma rota reportada".to_string()
-            } else {
-                status
-                    .routes
-                    .iter()
-                    .map(|route| format!("{}: {}", route.name, route.kind.label_pt()))
-                    .collect::<Vec<_>>()
-                    .join(" · ")
-            },
-            ok: !status.routes.is_empty(),
-        },
-        CheckView {
-            label: "Última verificação".to_string(),
-            detail: last_update_check_text(
-                status.update.checked_unix,
-                fio_core::events::now_unix(),
-            ),
-            ok: !status.update.required,
-        },
-    ]
-}
-
-fn engine_label(status: &StatusReport) -> String {
-    if status.engine.kind.is_empty() {
-        "motor desconhecido".to_string()
-    } else {
-        status.engine.kind.clone()
-    }
-}
-
 fn diagnostic_checks(input: &ViewInput<'_>) -> Vec<CheckView> {
-    let mut checks: Vec<CheckView> = input
-        .diagnostics
-        .map(|report| {
-            report
-                .checks
-                .iter()
-                .take(3)
-                .map(|check| CheckView {
-                    label: check.label.clone(),
-                    detail: check.detail.clone(),
-                    ok: check.ok,
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    checks.extend(summary_checks(input));
+    let status = input.status;
+    let connection = match status.state {
+        ConnectionState::Error | ConnectionState::Degraded => ("Precisa de atenção", Some(false)),
+        ConnectionState::Connected if status.server.online => ("Em funcionamento", Some(true)),
+        ConnectionState::Connecting | ConnectionState::Preparing | ConnectionState::Connected => {
+            ("Aguardando resposta", None)
+        }
+        _ => ("Ainda não iniciada", None),
+    };
+    let components = if input.components_available {
+        ("Incluída no aplicativo", true)
+    } else {
+        ("Reabra o arquivo baixado", false)
+    };
+    let mut checks = vec![
+        CheckView {
+            label: "Aplicativo".into(),
+            detail: if status.service_running {
+                "Pronto"
+            } else {
+                "Reabra o desjanjador"
+            }
+            .into(),
+            ok: Some(status.service_running),
+        },
+        CheckView {
+            label: "Preparação do Windows".into(),
+            detail: components.0.into(),
+            ok: Some(components.1),
+        },
+        CheckView {
+            label: "Conexão".into(),
+            detail: connection.0.into(),
+            ok: connection.1,
+        },
+    ];
+    if status.server.rtt_ms.is_some_and(|ms| ms > 0) && status.server.online {
+        checks.push(CheckView {
+            label: "Tempo de resposta".into(),
+            detail: format_rtt(status.server.rtt_ms),
+            ok: None,
+        });
+    }
     checks
 }
 
@@ -492,16 +330,29 @@ pub fn build(input: &ViewInput<'_>) -> View {
     let blocking = gate.blocking;
     let accent = accent_for_state(status.state, blocking);
 
-    let (state_label, state_subtitle) = if blocking {
-        (
-            ConnectionState::UpdateRequired.label_pt().to_string(),
-            ConnectionState::UpdateRequired.subtitle_pt().to_string(),
-        )
-    } else {
-        (
-            status.state.label_pt().to_string(),
-            status.state.subtitle_pt().to_string(),
-        )
+    let (state_label, state_subtitle) = match status.state {
+        _ if blocking => ("Atualização disponível", "Atualize para continuar."),
+        _ if !status.service_running => (
+            "Aplicativo indisponível",
+            "Feche e abra o desjanjador novamente.",
+        ),
+        ConnectionState::Connected if status.server.online => {
+            ("Conexão ativa", "Você pode parar quando quiser.")
+        }
+        ConnectionState::Connected | ConnectionState::Preparing | ConnectionState::Connecting => {
+            ("Iniciando", "Aguarde a confirmação da conexão.")
+        }
+        ConnectionState::Disconnecting => ("Parando", "Restaurando sua conexão normal."),
+        ConnectionState::Recovering => {
+            ("Restaurando a conexão", "Isso pode levar alguns segundos.")
+        }
+        ConnectionState::Degraded | ConnectionState::Error => {
+            ("Conexão instável", "Abra o diagnóstico para conferir.")
+        }
+        _ => (
+            "Conexão parada",
+            "Clique em Iniciar para usar o desjanjador.",
+        ),
     };
 
     let required = gate.required_version();
@@ -522,17 +373,22 @@ pub fn build(input: &ViewInput<'_>) -> View {
         // O logotipo é minúsculo na especificação ("fio."); o nome comercial
         // (com maiúscula) fica no título da janela.
         title: "desjanjador".to_string(),
-        tagline: fio_core::APP_TAGLINE.to_string(),
-        state_label,
-        state_subtitle,
-        rows: if input.body == Body::Main {
-            status_rows(status)
-        } else {
-            Vec::new()
-        },
+        tagline: String::new(),
+        state_label: state_label.into(),
+        state_subtitle: state_subtitle.into(),
         checks: Vec::new(),
-        primary: primary_button(gate, status.state),
-        secondary: None,
+        primary: {
+            let mut button = primary_button(gate, status.state);
+            if button.action == Action::Connect && !status.service_running {
+                button.enabled = false;
+            }
+            button
+        },
+        secondary: Some(ButtonView {
+            label: "Diagnóstico".into(),
+            action: Action::Diagnostics,
+            enabled: true,
+        }),
         footer: footer_text(env!("CARGO_PKG_VERSION")),
         dry_run: status.dry_run,
         banner,
@@ -545,10 +401,12 @@ pub fn build(input: &ViewInput<'_>) -> View {
         view.checks = diagnostic_checks(input);
         // Sem relatório do serviço, o resumo local continua útil; a nota
         // explica por que os checks do serviço faltam.
-        view.diagnostics_note = input.diagnostics_error.map(str::to_string);
+        view.diagnostics_note = input
+            .diagnostics_error
+            .map(|_| "Não foi possível concluir a verificação.".to_string());
         view.primary = ButtonView {
-            label: "Enviar relatório".to_string(),
-            action: Action::SendReport,
+            label: "Salvar relatório".to_string(),
+            action: Action::SaveReport,
             enabled: true,
         };
         view.secondary = Some(ButtonView {
@@ -565,7 +423,7 @@ pub fn build(input: &ViewInput<'_>) -> View {
 mod tests {
     use super::*;
     use fio_core::config::UpdateEnforcement;
-    use fio_core::ipc::{DiagnosticCheck, RouteStatus, UpdateStage, UpdateStatus};
+    use fio_core::ipc::{RouteKind, RouteStatus, UpdateStage, UpdateStatus};
 
     fn connected_status() -> StatusReport {
         let mut status = StatusReport {
@@ -613,8 +471,8 @@ mod tests {
             status,
             gate,
             body: Body::Main,
-            diagnostics: None,
             diagnostics_error: None,
+            components_available: true,
             notice: None,
         })
     }
@@ -628,46 +486,8 @@ mod tests {
 
     #[test]
     fn rodape_com_versao() {
-        assert_eq!(
-            footer_text("0.1.0"),
-            "v0.1.0 · Self-hosted · Sem telemetria"
-        );
+        assert_eq!(footer_text("0.1.0"), "v0.1.0");
         assert_eq!(DRY_RUN_LABEL, "modo simulado");
-    }
-
-    #[test]
-    fn linhas_de_status_refletem_relatorio() {
-        let status = connected_status();
-        let rows = status_rows(&status);
-        assert_eq!(rows.len(), 5);
-        assert_eq!(rows[0].label, "Servidor");
-        assert_eq!(rows[0].value, "Online · 203.0.113.10:51820");
-        assert_eq!(rows[0].tone, Tone::Ok);
-        assert_eq!(rows[1].value, "245 ms");
-        assert_eq!(rows[2].value, "Via relay");
-        assert_eq!(rows[3].value, "Rota direta");
-        assert_eq!(rows[4].value, "Rota direta");
-    }
-
-    #[test]
-    fn linhas_com_fallback_sem_rotas() {
-        let mut status = StatusReport {
-            service_running: true,
-            ..StatusReport::default()
-        };
-        status.server.online = false;
-        let rows = status_rows(&status);
-        assert_eq!(rows[0].value, "Offline");
-        assert_eq!(rows[1].value, "—");
-        assert_eq!(rows[2].value, "Inativo");
-        assert_eq!(rows[3].value, "Rota direta");
-        assert_eq!(rows[4].value, "Rota direta");
-    }
-
-    #[test]
-    fn servico_parado_aparece_na_linha_do_servidor() {
-        let status = StatusReport::default();
-        assert_eq!(server_value(&status), "Serviço parado");
     }
 
     #[test]
@@ -675,7 +495,7 @@ mod tests {
         let status = StatusReport::default();
         let gate = blocking_gate();
         let view = view_for(&status, &gate);
-        assert_eq!(view.state_label, "Atualização necessária");
+        assert_eq!(view.state_label, "Atualização disponível");
         assert_eq!(view.primary.label, "Atualizar agora");
         assert_eq!(view.primary.action, Action::Update);
         assert_eq!(view.tray, TrayState::Error);
@@ -692,12 +512,12 @@ mod tests {
 
         status.state = ConnectionState::Disconnected;
         let view = view_for(&status, &gate);
-        assert_eq!(view.primary.label, "Conectar");
+        assert_eq!(view.primary.label, "INICIAR");
         assert!(view.primary.enabled);
 
         status.state = ConnectionState::Connected;
         let view = view_for(&status, &gate);
-        assert_eq!(view.primary.label, "Desconectar");
+        assert_eq!(view.primary.label, "PARAR");
 
         status.state = ConnectionState::Preparing;
         let view = view_for(&status, &gate);
@@ -706,7 +526,7 @@ mod tests {
 
         status.state = ConnectionState::Error;
         let view = view_for(&status, &gate);
-        assert_eq!(view.primary.label, "Conectar");
+        assert_eq!(view.primary.label, "INICIAR");
         assert!(view.primary.enabled);
     }
 
@@ -792,91 +612,29 @@ mod tests {
     }
 
     #[test]
-    fn painel_de_diagnostico_lista_checks() {
-        let status = connected_status();
+    fn diagnostico_trata_conexao_parada_como_normal() {
         let gate = UpdateGate::new();
-        let report = DiagnosticsReport {
-            generated_unix: 1,
-            status: status.clone(),
-            checks: vec![
-                DiagnosticCheck {
-                    id: "svc".into(),
-                    label: "Serviço".into(),
-                    ok: true,
-                    detail: "em execução".into(),
-                },
-                DiagnosticCheck {
-                    id: "net".into(),
-                    label: "Internet".into(),
-                    ok: false,
-                    detail: "sem rota".into(),
-                },
-            ],
-            log_tail: Vec::new(),
-            platform: Default::default(),
-            notes: Vec::new(),
+        let status = StatusReport {
+            service_running: true,
+            ..StatusReport::default()
         };
         let view = build(&ViewInput {
             status: &status,
             gate: &gate,
             body: Body::Diagnostics,
-            diagnostics: Some(&report),
             diagnostics_error: None,
+            components_available: true,
             notice: None,
         });
-        // 2 checagens do serviço + 5 linhas de resumo local.
-        assert_eq!(view.checks.len(), 7);
-        assert!(view.checks[0].ok);
-        assert!(!view.checks[1].ok);
-        assert_eq!(view.checks[2].label, "Estado");
-        assert_eq!(view.checks[2].detail, "Conectado");
-        assert_eq!(view.primary.action, Action::SendReport);
-        assert_eq!(view.secondary.map(|b| b.action), Some(Action::Back));
-        assert!(view.rows.is_empty());
-    }
-
-    #[test]
-    fn idade_legivel() {
-        assert_eq!(format_age(5), "há 5 s");
-        assert_eq!(format_age(120), "há 2 min");
-        assert_eq!(format_age(7_200), "há 2 h");
-        assert_eq!(format_age(180_000), "há 2 dias");
-        assert_eq!(format_age(-10), "há 0 s");
-    }
-
-    #[test]
-    fn ultima_verificacao_de_atualizacao() {
-        assert_eq!(last_update_check_text(None, 1_000), "nunca verificada");
-        assert_eq!(last_update_check_text(Some(0), 1_000), "nunca verificada");
-        assert_eq!(last_update_check_text(Some(940), 1_000), "há 1 min");
-    }
-
-    #[test]
-    fn resumo_do_diagnostico_reflete_o_estado() {
-        let status = connected_status();
-        let gate = UpdateGate::new();
-        let view = build(&ViewInput {
-            status: &status,
-            gate: &gate,
-            body: Body::Diagnostics,
-            diagnostics: None,
-            diagnostics_error: Some("Serviço do desjanjador não está rodando"),
-            notice: None,
-        });
-        assert_eq!(view.checks.len(), 5);
-        let estado = view
-            .checks
-            .iter()
-            .find(|c| c.label == "Estado")
-            .expect("linha de estado");
-        assert_eq!(estado.detail, "Conectado");
-        assert!(estado.ok);
+        assert_eq!(view.checks.len(), 3);
+        assert_eq!(view.checks[1].detail, "Incluída no aplicativo");
+        assert_eq!(view.checks[2].ok, None);
+        assert_eq!(view.primary.action, Action::SaveReport);
         assert_eq!(
-            view.diagnostics_note.as_deref(),
-            Some("Serviço do desjanjador não está rodando")
+            view.secondary.map(|button| button.action),
+            Some(Action::Back)
         );
     }
-
     #[test]
     fn preview_state_aceita_apelidos() {
         assert_eq!(

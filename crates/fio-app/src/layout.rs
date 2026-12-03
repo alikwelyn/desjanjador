@@ -157,7 +157,7 @@ pub enum HitArea {
 const PAD: i32 = 24;
 const FOOTER_H: i32 = 16;
 const BOTTOM_MARGIN: i32 = 18;
-const PRIMARY_H: i32 = 56;
+const PRIMARY_H: i32 = 72;
 const SECONDARY_H: i32 = 44;
 
 fn footer_rect(width: i32, height: i32) -> Rect {
@@ -211,11 +211,11 @@ pub fn compute(width: i32, height: i32, banner: bool, body: Body) -> Layout {
 
         let buttons_top = footer.top - 12 - SECONDARY_H;
         let checks_area_bottom = buttons_top - 12;
-        let row_h = 28;
-        let gap = 2;
+        let row_h = 44;
+        let gap = 3;
         let mut checks = Vec::new();
         let mut cy = y;
-        while cy + row_h <= checks_area_bottom && checks.len() < 8 {
+        while cy + row_h <= checks_area_bottom && checks.len() < 4 {
             checks.push(Rect::new(PAD, cy, content_right, cy + row_h));
             cy += row_h + gap;
         }
@@ -266,45 +266,32 @@ pub fn compute(width: i32, height: i32, banner: bool, body: Body) -> Layout {
         };
     }
 
-    let compact = banner;
-    let title = Rect::new(PAD, y, content_right, y + if compact { 32 } else { 34 });
-    y = title.bottom + 2;
-    let tagline = Rect::new(PAD, y, content_right, y + if compact { 14 } else { 16 });
-    y = tagline.bottom + 10;
-    let state = Rect::new(PAD, y, content_right, y + if compact { 28 } else { 30 });
-    y = state.bottom + 2;
-    let subtitle = Rect::new(PAD, y, content_right, y + if compact { 16 } else { 18 });
-    y = subtitle.bottom + if compact { 12 } else { 14 };
-    let separator = Rect::new(PAD, y, content_right, y + 1);
-    y = separator.bottom + if compact { 10 } else { 11 };
+    let title = Rect::new(PAD, y, content_right, y + 35);
+    let tagline = Rect::new(PAD, title.bottom, content_right, title.bottom);
+    let secondary = Rect::new(
+        content_right - 120,
+        footer.top - 34,
+        content_right,
+        footer.top - 6,
+    );
+    let primary = Rect::new(
+        PAD,
+        secondary.top - 14 - PRIMARY_H,
+        content_right,
+        secondary.top - 14,
+    );
+    let panel_top = title.bottom + 15;
+    let panel_bottom = (primary.top - 25).max(panel_top).min(panel_top + 112);
+    let rows_panel = Rect::new(PAD, panel_top, content_right, panel_bottom);
+    let state = Rect::new(PAD + 19, panel_top + 14, content_right - 14, panel_top + 46);
+    let subtitle = Rect::new(
+        PAD + 19,
+        state.bottom,
+        content_right - 14,
+        state.bottom + 24,
+    );
+    let separator = Rect::new(PAD, title.bottom, content_right, title.bottom);
 
-    let primary_top = footer.top - 12 - PRIMARY_H;
-    let rows_limit = primary_top - 8;
-    let row_gap = 2;
-    // Em janelas mais baixas que o padrão as linhas encolhem (e, no limite,
-    // algumas são omitidas) em vez de invadir o botão.
-    let mut row_h = if compact { 22 } else { 24 };
-    while row_h > 14 && y + 5 * row_h + 4 * row_gap > rows_limit {
-        row_h -= 2;
-    }
-    let mut rows = Vec::with_capacity(5);
-    let mut ry = y;
-    while rows.len() < 5 && ry + row_h <= rows_limit {
-        rows.push(Rect::new(PAD + 12, ry, content_right - 12, ry + row_h));
-        ry += row_h + row_gap;
-    }
-    let rows_panel = if rows.is_empty() {
-        Rect::new(PAD, y, content_right, y)
-    } else {
-        Rect::new(
-            PAD,
-            y - 8,
-            content_right,
-            rows.last().map(|row| row.bottom).unwrap_or(y) + 8,
-        )
-    };
-
-    let primary = Rect::new(PAD, primary_top, content_right, primary_top + PRIMARY_H);
     let dry_run = Some(Rect::new(
         (content_right - 96).max(PAD + 200),
         footer.top + 1,
@@ -323,15 +310,15 @@ pub fn compute(width: i32, height: i32, banner: bool, body: Body) -> Layout {
         subtitle,
         separator,
         rows_panel,
-        rows,
+        rows: Vec::new(),
         checks: Vec::new(),
         primary,
-        secondary: None,
+        secondary: Some(secondary),
         notice: Rect::new(
             PAD,
             rows_panel.bottom + 6,
             content_right,
-            (primary_top - 6).max(rows_panel.bottom + 6),
+            (primary.top - 6).max(rows_panel.bottom + 6),
         ),
         footer,
         dry_run,
@@ -390,6 +377,7 @@ mod tests {
                 ("check", *check)
             });
         }
+        out.retain(|(_, rect)| !rect.is_empty());
         out
     }
 
@@ -439,13 +427,11 @@ mod tests {
     }
 
     #[test]
-    fn cinco_linhas_de_status() {
+    fn painel_controle_e_diagnostico_tem_espaco_proprio() {
         let layout = compute(W, H, false, Body::Main);
-        assert_eq!(layout.rows.len(), 5);
-        // Linhas em ordem, sem sobreposição.
-        for pair in layout.rows.windows(2) {
-            assert!(pair[0].bottom <= pair[1].top);
-        }
+        assert!(!layout.rows_panel.is_empty());
+        assert!(layout.primary.height() >= 68);
+        assert!(!layout.primary.overlaps(layout.secondary.unwrap()));
     }
 
     #[test]

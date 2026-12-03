@@ -11,7 +11,7 @@ use windows_sys::Win32::Graphics::Gdi::{
     BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP, HDC, HGDIOBJ,
 };
 
-use fio_core::ipc::{DiagnosticsReport, RouteKind, RouteStatus, StatusReport};
+use fio_core::ipc::{RouteKind, RouteStatus, StatusReport};
 use fio_core::state::ConnectionState;
 
 use crate::layout::{compute, Body};
@@ -152,54 +152,23 @@ pub fn preview_update_gate() -> UpdateGate {
 }
 
 /// Relatório de diagnóstico sintético para a prévia do painel.
-pub fn preview_diagnostics(status: &StatusReport) -> DiagnosticsReport {
-    let check = |id: &str, label: &str, ok: bool, detail: &str| fio_core::ipc::DiagnosticCheck {
-        id: id.to_string(),
-        label: label.to_string(),
-        ok,
-        detail: detail.to_string(),
-    };
-    DiagnosticsReport {
-        generated_unix: 0,
-        status: status.clone(),
-        checks: vec![
-            check("service", "Serviço do desjanjador", true, "respondendo"),
-            check("pipe", "Canal IPC", true, "acl do usuário ok"),
-            check("config", "Configuração", true, "config.toml válido"),
-            check("profile", "Perfil importado", true, "alik-pc"),
-            check("server", "Servidor", true, "203.0.113.10:51820"),
-            check("handshake", "Handshake", true, "há 4 s"),
-            check("update", "Atualização", false, "verificação pendente"),
-        ],
-        log_tail: Vec::new(),
-        platform: fio_core::ipc::PlatformInfo::default(),
-        notes: Vec::new(),
-    }
-}
-
-/// Modelo de apresentação correspondente ao estado pedido.
 pub fn preview_view(state: PreviewState) -> View {
+    let body = if state == PreviewState::Diagnostics {
+        Body::Diagnostics
+    } else {
+        Body::Main
+    };
     let (status, base_gate) = preview_status(state);
     let gate = if matches!(state, PreviewState::Update) {
         preview_update_gate()
     } else {
         base_gate
     };
-    let diagnostics = if matches!(state, PreviewState::Diagnostics) {
-        Some(preview_diagnostics(&status))
-    } else {
-        None
-    };
-    let body = if matches!(state, PreviewState::Diagnostics) {
-        Body::Diagnostics
-    } else {
-        Body::Main
-    };
     build(&ViewInput {
         status: &status,
         gate: &gate,
         body,
-        diagnostics: diagnostics.as_ref(),
+        components_available: true,
         diagnostics_error: None,
         notice: None,
     })
@@ -436,10 +405,8 @@ mod tests {
             let view = preview_view(state);
             assert!(!view.state_label.is_empty());
             if state == PreviewState::Diagnostics {
-                assert!(view.rows.is_empty());
                 assert!(!view.checks.is_empty());
             } else {
-                assert_eq!(view.rows.len(), 5);
             }
             if state == PreviewState::Update {
                 assert!(view.banner.is_some());
@@ -451,7 +418,6 @@ mod tests {
     #[test]
     fn previsao_do_estado_connected_tem_rtt() {
         let view = preview_view(PreviewState::Connected);
-        assert_eq!(view.rows[1].value, "245 ms");
-        assert_eq!(view.state_label, "Conectado");
+        assert_eq!(view.state_label, "Conexão ativa");
     }
 }

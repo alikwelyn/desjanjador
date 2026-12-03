@@ -16,10 +16,6 @@ use windows_sys::Win32::Graphics::Gdi::{
     EndPaint, InvalidateRect, SelectObject, UpdateWindow, HGDIOBJ, PAINTSTRUCT, SRCCOPY,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Controls::Dialogs::{
-    GetOpenFileNameW, OFN_EXPLORER, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR,
-    OFN_PATHMUSTEXIST, OPENFILENAMEW,
-};
 use windows_sys::Win32::UI::HiDpi::{
     GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
@@ -42,11 +38,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use fio_core::ipc::{DiagnosticsReport, IpcResult, Request, Response, StatusReport};
 use fio_core::state::ConnectionState;
 
-use crate::activation_dialog;
 use crate::ipc::{self, IpcEvent, IpcSender};
 use crate::layout::{compute, Body, HitArea, Layout};
 use crate::paint::{draw, Canvas, PaintState};
-use crate::settings::{self, Preferences, Source};
+use crate::settings::{Preferences, Source};
 use crate::theme::{Fonts, Metrics, PALETTE};
 use crate::tray::{self, MenuCommand, TrayIcon};
 use crate::update_gate::{self, UpdateEvent, UpdateGate};
@@ -69,9 +64,9 @@ const WM_DESJANJADOR_EVENT: u32 = WM_APP + 2;
 /// mensagens sai.
 static APP_PTR: AtomicIsize = AtomicIsize::new(0);
 /// Largura lógica da janela.
-pub const WINDOW_WIDTH: i32 = 640;
+pub const WINDOW_WIDTH: i32 = 560;
 /// Altura lógica da janela.
-pub const WINDOW_HEIGHT: i32 = 440;
+pub const WINDOW_HEIGHT: i32 = 400;
 /// Intervalo mínimo entre tentativas de checagem de atualização.
 const UPDATE_RETRY_INTERVAL: Duration = Duration::from_secs(300);
 /// Tempo que um aviso fica na tela.
@@ -91,9 +86,6 @@ fn wide(text: &str) -> Vec<u16> {
 pub enum UiEvent {
     Ipc(IpcEvent),
     Update(UpdateEvent),
-    Activate(activation_dialog::Invite),
-    /// Texto pronto para a faixa de avisos.
-    Notice(String),
 }
 
 /// Fila de eventos + janela de destino.
@@ -151,6 +143,7 @@ impl Default for EventBus {
 struct CreateParams {
     bus: Arc<EventBus>,
     debug_ipc: bool,
+    bench: bool,
 }
 
 /// Habilita consciência de DPI por monitor, com os fallbacks disponíveis.
@@ -178,6 +171,7 @@ pub struct App {
     body: Body,
     diagnostics: Option<DiagnosticsReport>,
     diagnostics_error: Option<String>,
+    components_available: bool,
     notice: Option<(String, Instant)>,
     service_error: Option<String>,
     hover: Option<HitArea>,
@@ -186,8 +180,6 @@ pub struct App {
     window_icons: Vec<HICON>,
     timer_active: bool,
     status_pending: bool,
-    activation_prompted: bool,
-    activation_pending: bool,
     last_check_attempt: Option<Instant>,
     quitting: bool,
 }
@@ -219,7 +211,7 @@ impl App {
         status.state = ConnectionState::Disconnected;
 
         let icon_size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
-        let tray = TrayIcon::new(hwnd, icon_size);
+        let tray = (!params.bench).then(|| TrayIcon::new(hwnd, icon_size));
         let window_icons = create_window_icons(metrics);
 
         let mut app = Box::new(Self {
@@ -236,16 +228,15 @@ impl App {
             body: Body::Main,
             diagnostics: None,
             diagnostics_error: None,
+            components_available: crate::portable::components_available(),
             notice: None,
             service_error: None,
             hover: None,
             pressed: None,
-            tray: Some(tray),
+            tray,
             window_icons,
             timer_active: false,
             status_pending: false,
-            activation_prompted: false,
-            activation_pending: false,
             last_check_attempt: None,
             quitting: false,
         });
@@ -253,16 +244,20 @@ impl App {
         app.bus.attach(hwnd);
         app.apply_window_icons();
         app.apply_dark_titlebar();
-        app.sync_tray();
-        app.start_timer();
-        app.start_ipc();
-        app.request_status();
+        if !params.bench {
+            app.sync_tray();
+            app.start_timer();
+            app.start_ipc();
+            app.request_status();
+        }
         // Atualização: usa o cache primeiro (mostra bloqueio imediato) e
         // consulta o manifesto logo em seguida.
-        if app.gate.should_recheck(
-            fio_core::events::now_unix(),
-            app.cfg.update.check_interval_secs,
-        ) {
+        if !params.bench
+            && app.gate.should_recheck(
+                fio_core::events::now_unix(),
+                app.cfg.update.check_interval_secs,
+            )
+        {
             app.start_update_check();
         }
         app
@@ -356,25 +351,14 @@ impl App {
 
     fn view(&self) -> View {
         let notice = self.current_notice();
-        let mut view = build(&ViewInput {
+        build(&ViewInput {
             status: &self.status,
             gate: &self.gate,
             body: self.body,
-            diagnostics: self.diagnostics.as_ref(),
             diagnostics_error: self.diagnostics_error.as_deref(),
+            components_available: self.components_available,
             notice: notice.as_deref(),
-        });
-        if view.primary.action == Action::Connect && crate::portable::needs_activation(&self.status)
-        {
-            view.primary.label = if self.activation_pending {
-                "Ativando…"
-            } else {
-                "Inserir código"
-            }
-            .into();
-            view.primary.enabled = !self.activation_pending;
-        }
-        view
+        })
     }
 
     fn layout_for(&self, view: &View) -> Layout {
@@ -425,9 +409,6 @@ impl App {
     fn handle_ipc_event(&mut self, event: IpcEvent) -> bool {
         match event {
             IpcEvent::Response { request, envelope } => {
-                if matches!(request, Request::ActivateProfile { .. }) {
-                    self.activation_pending = false;
-                }
                 if matches!(request, Request::Status) {
                     self.status_pending = false;
                 }
@@ -452,9 +433,6 @@ impl App {
                 }
             }
             IpcEvent::Failed { request, error } => {
-                if matches!(request, Request::ActivateProfile { .. }) {
-                    self.activation_pending = false;
-                }
                 if matches!(request, Request::Status) {
                     self.status_pending = false;
                 }
@@ -478,13 +456,6 @@ impl App {
                 self.status = *report;
                 self.service_error = None;
                 self.gate.apply_service_status(&self.status.update);
-                if !self.activation_prompted
-                    && self.status.state.can_connect()
-                    && !self.gate.blocking
-                    && crate::portable::needs_activation(&self.status)
-                {
-                    self.open_activation();
-                }
                 self.sync_tray();
                 true
             }
@@ -609,12 +580,12 @@ impl App {
     fn do_action(&mut self, action: Action) {
         match action {
             Action::Connect => {
-                if !self.gate.can_connect() {
-                    self.show_notice("Atualize o desjanjador antes de conectar.");
+                if !crate::portable::is_activated(&self.status) {
+                    self.show_notice("Reabra o desjanjador para ativar este computador.");
                     return;
                 }
-                if crate::portable::needs_activation(&self.status) {
-                    self.open_activation();
+                if !self.gate.can_connect() {
+                    self.show_notice("Atualize o desjanjador antes de conectar.");
                     return;
                 }
                 self.send(Request::Connect { profile_id: None });
@@ -627,21 +598,13 @@ impl App {
                 self.invalidate();
             }
             Action::Update => self.begin_install(),
-            Action::SendReport => self.send_report(),
+            Action::SaveReport => self.save_report(),
+            Action::Diagnostics => self.open_diagnostics(),
             Action::Back => {
                 self.body = Body::Main;
                 self.invalidate();
             }
             Action::None => {}
-        }
-    }
-
-    fn open_activation(&mut self) {
-        self.activation_prompted = true;
-        if !self.activation_pending {
-            if let Err(message) = activation_dialog::open(self.hwnd, Arc::clone(&self.bus)) {
-                self.show_notice(message);
-            }
         }
     }
 
@@ -655,117 +618,43 @@ impl App {
         self.invalidate();
     }
 
-    /// Relatório local (usado quando o serviço não está disponível).
-    fn local_checks(&self) -> Vec<fio_core::ipc::DiagnosticCheck> {
-        let config_ok = fio_core::paths::config_path().exists();
-        vec![
-            fio_core::ipc::DiagnosticCheck {
-                id: "service".to_string(),
-                label: "Serviço do desjanjador".to_string(),
-                ok: self.status.service_running,
-                detail: if self.status.service_running {
-                    "respondendo".to_string()
-                } else {
-                    "parado".to_string()
-                },
-            },
-            fio_core::ipc::DiagnosticCheck {
-                id: "config".to_string(),
-                label: "Configuração".to_string(),
-                ok: config_ok,
-                detail: "config.toml".to_string(),
-            },
-            fio_core::ipc::DiagnosticCheck {
-                id: "profile".to_string(),
-                label: "Perfil importado".to_string(),
-                ok: self.cfg.profile.is_some(),
-                detail: "perfil de acesso".to_string(),
-            },
-            fio_core::ipc::DiagnosticCheck {
-                id: "update".to_string(),
-                label: "Atualização".to_string(),
-                ok: !self.gate.blocking,
-                detail: if self.gate.blocking {
-                    "obrigatória".to_string()
-                } else {
-                    "em dia".to_string()
-                },
-            },
-            fio_core::ipc::DiagnosticCheck {
-                id: "font".to_string(),
-                label: "Fonte da interface".to_string(),
-                ok: self.fonts.is_some(),
-                detail: self
-                    .fonts
-                    .as_ref()
-                    .map(|f| f.face().to_string())
-                    .unwrap_or_else(|| "indisponível".to_string()),
-            },
-        ]
-    }
-
-    fn send_report(&mut self) {
-        if self.status.service_running {
-            self.send(Request::SendReport {
-                note: "relatório manual da interface".to_string(),
-            });
-            self.show_notice("Pedindo relatório ao serviço…");
+    fn save_report(&mut self) {
+        let mut report = fio_telemetry::Report::diagnostic(&self.status, "diagnóstico manual");
+        if let Some(details) = self.diagnostics.as_ref() {
+            report = report.with_checks(details.checks.clone());
+        }
+        report.strip_identity();
+        report.strip_system_info();
+        let folder = fio_core::paths::user_dir().join("relatorios");
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let path = folder.join(format!("desjanjador-{stamp}.json"));
+        if std::fs::create_dir_all(&folder)
+            .and_then(|_| std::fs::write(path, report.to_json()))
+            .is_err()
+        {
+            self.show_notice("Não foi possível salvar o relatório.");
             return;
         }
-
-        // Serviço parado: monta o relatório aqui e manda direto pelo reporter.
-        let status = self.status.clone();
-        let telemetry = self.cfg.telemetry.clone();
-        let checks = self.local_checks();
-        let bus = Arc::clone(&self.bus);
-        self.show_notice("Enviando relatório…");
-        let spawned = std::thread::Builder::new()
-            .name("fio-report".into())
-            .spawn(move || {
-                let reporter = fio_telemetry::Reporter::new(&telemetry);
-                let report = fio_telemetry::Report::diagnostic(&status, "relatório manual")
-                    .with_checks(checks);
-                let outcome = reporter.send_or_queue(&report);
-                let message = match outcome {
-                    fio_telemetry::sender::SendOutcome::Sent { bytes, .. } => {
-                        format!("Relatório enviado ({bytes} bytes).")
-                    }
-                    fio_telemetry::sender::SendOutcome::Queued { reason } => {
-                        format!("Sem rede: relatório guardado na fila ({reason}).")
-                    }
-                    fio_telemetry::sender::SendOutcome::Disabled => {
-                        "Telemetria desligada nas configurações.".to_string()
-                    }
-                };
-                bus.push(UiEvent::Notice(message));
-            });
-        if spawned.is_err() {
-            self.show_notice("Não foi possível iniciar o envio do relatório.");
-        }
-    }
-
-    fn import_profile(&mut self) {
-        let Some(path) = pick_profile_file(self.hwnd) else {
-            return;
-        };
-        match settings::read_profile_file(&path) {
-            Ok(text) => {
-                let profile_id = path
-                    .file_stem()
-                    .and_then(|stem| stem.to_str())
-                    .map(|stem| {
-                        stem.chars()
-                            .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-                            .collect::<String>()
-                            .to_ascii_lowercase()
-                    })
-                    .filter(|id| !id.is_empty())
-                    .unwrap_or_else(|| "perfil".to_string());
-                // O texto contém a chave privada: não passa por log nenhum.
-                self.send(Request::ImportProfile { text, profile_id });
-                self.show_notice("Perfil enviado ao serviço para importação.");
-            }
-            Err(message) => self.show_notice(&message),
+        self.show_notice("Relatório salvo neste computador.");
+        use std::os::windows::ffi::OsStrExt;
+        let destination: Vec<_> = folder
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        // SAFETY: as strings UTF-16 permanecem válidas durante a chamada.
+        unsafe {
+            ShellExecuteW(
+                self.hwnd,
+                wide("open").as_ptr(),
+                destination.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOW,
+            );
         }
     }
 
@@ -843,14 +732,6 @@ impl App {
             MenuCommand::Diagnostics => {
                 self.show_window();
                 self.open_diagnostics();
-            }
-            MenuCommand::ImportProfile => {
-                self.show_window();
-                self.import_profile();
-            }
-            MenuCommand::ActivateProfile => {
-                self.show_window();
-                self.open_activation();
             }
             MenuCommand::Quit => self.quit(),
         }
@@ -1118,61 +999,6 @@ fn create_window_icons(metrics: Metrics) -> Vec<HICON> {
     ]
 }
 
-/// Diálogo nativo para escolher o arquivo do perfil WireGuard.
-fn pick_profile_file(owner: HWND) -> Option<std::path::PathBuf> {
-    let filter: Vec<u16> = "Perfis WireGuard (*.conf)\0*.conf\0Todos os arquivos (*.*)\0*.*\0\0"
-        .encode_utf16()
-        .collect();
-    let title = wide("Importar perfil do desjanjador");
-    let extension = wide("conf");
-    let mut file_buffer = vec![0u16; 512];
-    let mut dialog = OPENFILENAMEW {
-        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
-        hwndOwner: owner,
-        hInstance: std::ptr::null_mut(),
-        lpstrFilter: filter.as_ptr(),
-        lpstrCustomFilter: std::ptr::null_mut(),
-        nMaxCustFilter: 0,
-        nFilterIndex: 1,
-        lpstrFile: file_buffer.as_mut_ptr(),
-        nMaxFile: file_buffer.len() as u32,
-        lpstrFileTitle: std::ptr::null_mut(),
-        nMaxFileTitle: 0,
-        lpstrInitialDir: std::ptr::null(),
-        lpstrTitle: title.as_ptr(),
-        Flags: OFN_EXPLORER
-            | OFN_FILEMUSTEXIST
-            | OFN_PATHMUSTEXIST
-            | OFN_NOCHANGEDIR
-            | OFN_HIDEREADONLY,
-        nFileOffset: 0,
-        nFileExtension: 0,
-        lpstrDefExt: extension.as_ptr(),
-        lCustData: 0,
-        lpfnHook: None,
-        lpTemplateName: std::ptr::null(),
-        pvReserved: std::ptr::null_mut(),
-        dwReserved: 0,
-        FlagsEx: 0,
-    };
-    // SAFETY: `dialog` aponta para os buffers vivos até a chamada terminar; o
-    // Windows preenche `lpstrFile` com o caminho escolhido.
-    let accepted = unsafe { GetOpenFileNameW(&mut dialog) };
-    if accepted == 0 {
-        return None;
-    }
-    let end = file_buffer
-        .iter()
-        .position(|unit| *unit == 0)
-        .unwrap_or(file_buffer.len());
-    let path = String::from_utf16_lossy(&file_buffer[..end]);
-    if path.is_empty() {
-        None
-    } else {
-        Some(std::path::PathBuf::from(path))
-    }
-}
-
 unsafe extern "system" fn wndproc(
     hwnd: HWND,
     message: u32,
@@ -1283,16 +1109,6 @@ unsafe extern "system" fn wndproc(
                 changed |= match event {
                     UiEvent::Ipc(event) => app.handle_ipc_event(event),
                     UiEvent::Update(event) => app.handle_update_event(event),
-                    UiEvent::Activate(code) => {
-                        app.activation_pending = true;
-                        app.send(Request::ActivateProfile { code: code.0 });
-                        app.show_notice("Ativando este computador…");
-                        true
-                    }
-                    UiEvent::Notice(text) => {
-                        app.show_notice(&text);
-                        true
-                    }
                 };
             }
             if changed {
@@ -1388,7 +1204,11 @@ pub fn run(debug_ipc: bool, bench: bool) -> i32 {
         AdjustWindowRectEx(&mut rect, style, 0, 0);
     }
     let bus = Arc::new(EventBus::new());
-    let params = Box::new(CreateParams { bus, debug_ipc });
+    let params = Box::new(CreateParams {
+        bus,
+        debug_ipc,
+        bench,
+    });
     let title = wide("desjanjador");
     // SAFETY: `params` é liberado no `WM_NCCREATE` (ou após falha de criação).
     let hwnd = unsafe {
@@ -1438,11 +1258,9 @@ pub fn run(debug_ipc: bool, bench: bool) -> i32 {
         if result <= 0 {
             break;
         }
-        if !activation_dialog::process_message(&message) {
-            unsafe {
-                TranslateMessage(&message);
-                DispatchMessageW(&message);
-            }
+        unsafe {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
         }
     }
     reclaim_app();
@@ -1459,25 +1277,18 @@ mod tests {
 
     #[test]
     fn janela_tem_tamanho_logico_da_especificacao() {
-        assert_eq!((WINDOW_WIDTH, WINDOW_HEIGHT), (640, 440));
-    }
-
-    #[test]
-    fn filtro_do_dialogo_e_duplo_nulo() {
-        let filter: Vec<u16> =
-            "Perfis WireGuard (*.conf)\0*.conf\0Todos os arquivos (*.*)\0*.*\0\0"
-                .encode_utf16()
-                .collect();
-        assert_eq!(filter.last(), Some(&0));
-        assert_eq!(filter.get(filter.len() - 2), Some(&0));
-        assert!(filter.contains(&('*' as u16)));
+        assert_eq!((WINDOW_WIDTH, WINDOW_HEIGHT), (560, 400));
     }
 
     #[test]
     fn bus_enfileira_sem_janela() {
         let bus = EventBus::new();
-        bus.push(UiEvent::Notice("teste".into()));
-        bus.push(UiEvent::Notice("teste 2".into()));
+        bus.push(UiEvent::Update(UpdateEvent::Stage(
+            update_gate::Stage::Idle,
+        )));
+        bus.push(UiEvent::Update(UpdateEvent::Stage(
+            update_gate::Stage::Idle,
+        )));
         let drained = bus.drain();
         assert_eq!(drained.len(), 2);
         assert!(bus.drain().is_empty());

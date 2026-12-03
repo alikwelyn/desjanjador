@@ -13,7 +13,6 @@ use serde::{Deserialize, Serialize};
 use fio_core::config::{Config, UiConfig};
 
 /// Tamanho máximo aceito para um perfil WireGuard colado/importado.
-pub const MAX_PROFILE_BYTES: usize = 64 * 1024;
 
 /// De onde as preferências vieram (usado no diagnóstico).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,30 +123,6 @@ impl LocalPrefs {
     }
 }
 
-/// Lê um perfil WireGuard de um arquivo, com limite de tamanho.
-///
-/// O conteúdo **nunca** é registrado em log: ele carrega a chave privada e vai
-/// direto para o IPC do serviço.
-pub fn read_profile_file(path: &Path) -> Result<String, String> {
-    let metadata = std::fs::metadata(path)
-        .map_err(|err| format!("não foi possível abrir {}: {err}", path.display()))?;
-    if metadata.len() as usize > MAX_PROFILE_BYTES {
-        return Err(format!(
-            "o arquivo {} é grande demais para um perfil (máx. {} KiB)",
-            path.display(),
-            MAX_PROFILE_BYTES / 1024
-        ));
-    }
-    let text = std::fs::read_to_string(path)
-        .map_err(|err| format!("não foi possível ler {}: {err}", path.display()))?;
-    if !text.contains("[Interface]") {
-        return Err(
-            "o arquivo escolhido não parece um perfil WireGuard (falta [Interface])".to_string(),
-        );
-    }
-    Ok(text)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,31 +185,6 @@ mod tests {
         let prefs = Preferences::load_from(&dir.join("nao-existe.toml"), &local_path);
         assert_eq!(prefs.source, Source::Default);
         assert!(prefs.close_to_tray);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn perfil_invalido_e_rejeitado() {
-        let dir = temp_dir("perfil");
-        let path = dir.join("perfil.conf");
-        std::fs::write(&path, b"qualquer coisa").expect("gravar");
-        let err = read_profile_file(&path).expect_err("deveria recusar");
-        assert!(err.contains("WireGuard"), "{err}");
-
-        std::fs::write(&path, b"[Interface]\nPrivateKey = abc\n").expect("gravar");
-        let text = read_profile_file(&path).expect("perfil válido");
-        assert!(text.contains("[Interface]"));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn perfil_grande_demais_e_rejeitado() {
-        let dir = temp_dir("grande");
-        let path = dir.join("perfil.conf");
-        let text = format!("[Interface]\n{}\n", "x".repeat(MAX_PROFILE_BYTES + 10));
-        std::fs::write(&path, text).expect("gravar");
-        let err = read_profile_file(&path).expect_err("deveria recusar");
-        assert!(err.contains("grande demais"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

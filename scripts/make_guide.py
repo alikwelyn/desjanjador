@@ -177,7 +177,7 @@ def build(out: Path) -> None:
 
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(24)
-    r = p.add_run("Versão 0.2.0 · Windows 10/11 x64 · servidor Linux próprio via WireGuard")
+    r = p.add_run("Versão 0.2.1 · Windows 10/11 x64 · servidor Linux próprio via WireGuard")
     r.font.size = Pt(11)
     r.font.color.rgb = AZUL
     r.bold = True
@@ -187,9 +187,9 @@ def build(out: Path) -> None:
         ["Item", "Valor"],
         [
             ["Repositório", "https://github.com/alikwelyn/desjanjador"],
-            ["Release desta versão", "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.0"],
-            ["Instalador", "Desjanjador-Setup-x64.exe (~3,1 MB)"],
-            ["Pacote portátil", "desjanjador-0.2.0-x64.zip (~3,5 MB)"],
+            ["Release desta versão", "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.1"],
+            ["Instalador (autocontido)", "Desjanjador-Setup-x64.exe (~3,5 MB, já inclui a wireguard.dll)"],
+            ["Pacote portátil", "desjanjador-0.2.1-x64.zip (~4,0 MB, mesmo conteúdo do instalador)"],
             ["Testes automatizados", "389 testes, 0 falhas (cargo test --workspace)"],
         ],
         [4.2, 12.4],
@@ -198,9 +198,10 @@ def build(out: Path) -> None:
     note(
         doc,
         "este documento descreve como testar o que já está compilado e publicado. "
-        "Não há promessa de latência baixa: o RTT final depende da rota física até o seu "
-        "servidor. O desjanjador é um utilitário de rede para conexões autorizadas no seu "
-        "próprio bare metal.",
+        "O instalador é autocontido: já traz os executáveis e a wireguard.dll oficial, que "
+        "instala o driver na primeira conexão. Não há promessa de latência baixa: o RTT final "
+        "depende da rota física até o seu servidor. O desjanjador é um utilitário de rede para "
+        "conexões autorizadas no seu próprio bare metal.",
     )
 
     doc.add_page_break()
@@ -208,7 +209,7 @@ def build(out: Path) -> None:
     # --- 1. resposta rápida -------------------------------------------------
     doc.add_heading("1. Já está compilado? Sim — e onde pegar", level=1)
     doc.add_paragraph(
-        "A versão 0.2.0 foi construída pelo pipeline (MSVC no GitHub Actions) e publicada como "
+        "A versão 0.2.1 foi construída pelo pipeline (MSVC no GitHub Actions) e publicada como "
         "release. Cada tag gera: o instalador, o pacote portátil, o manifesto de atualização e "
         "o registro da release. Nada precisa ser compilado para testar."
     )
@@ -217,7 +218,7 @@ def build(out: Path) -> None:
         ["O que baixar", "Para quê"],
         [
             ["Desjanjador-Setup-x64.exe", "Uso normal: instala o app + serviço e registra o serviço no Windows."],
-            ["desjanjador-0.2.0-x64.zip", "Teste sem instalar nada (portátil), inclusive em máquina sem admin."],
+            ["desjanjador-0.2.1-x64.zip", "Teste portátil (já inclui a wireguard.dll), inclusive sem admin."],
             ["manifest.json", "Manifesto de atualização que o app consulta (fica no main do repositório)."],
         ],
         [6.0, 10.6],
@@ -236,8 +237,8 @@ def build(out: Path) -> None:
     code_block(
         doc,
         r"""
-Expand-Archive .\desjanjador-0.2.0-x64.zip -DestinationPath .\desjanjador
-cd .\desjanjador\desjanjador-0.2.0
+Expand-Archive .\desjanjador-0.2.1-x64.zip -DestinationPath .\desjanjador
+cd .\desjanjador\desjanjador-0.2.1
 $env:DESJANJADOR_DATA_DIR = Join-Path $env:TEMP "desjanjador-teste"
 
 # 1) ciclo completo do serviço pelo named pipe real (motor simulado)
@@ -399,22 +400,24 @@ sudo systemctl status desjanjador-wg.service
     # --- 6. wireguard.dll --------------------------------------------------
     doc.add_heading("6. Teste 5 — transporte real (wireguard.dll + driver)", level=1)
     doc.add_paragraph(
-        "O repositório não versiona a wireguard.dll (licença do projeto WireGuard). O script "
-        "baixa o MSI oficial, extrai sem elevação e registra o SHA-256:"
+        "A wireguard.dll oficial (WireGuardNT 1.1, amd64) já vem embutida no instalador e no zip, "
+        "com a licença em licenses/WireGuardNT-LICENSE.txt — não é preciso baixar nada. O script "
+        "abaixo serve para auditar a integridade ou atualizar a DLL de um pacote local:"
     )
     code_block(
         doc,
         r"""
-.\scripts\fetch-wireguard.ps1      # baixa, extrai e imprime o sha256
-# copie a DLL para a pasta de instalação e cole o hash no config.toml:
+.\scripts\fetch-wireguard.ps1 -VerifyOnly   # confere hash/arquitetura/exportações
+
+# opcional: fixar o hash no config.toml (a DLL já fica ao lado do .exe)
 [engine]
 kind = "wireguard"
 dll_path = "wireguard.dll"
-dll_sha256 = "<hash impresso pelo script>"
+dll_sha256 = "b1b85e072c45d81358be29d94c599dc76652f912be8c0f0a41e2d5d89a6461d3"
 
 # serviço com o motor real (precisa de administrador + driver WireGuardNT)
 sc.exe stop DesjanjadorService
-DesjanjadorService.exe --console --engine wireguard
+desjanjador-service.exe --console --engine wireguard
 """,
     )
     note(

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "Fio — testes de integração de ponta a ponta (workspace)"
+description = "desjanjador — testes de integração de ponta a ponta (workspace)"
 
 [dependencies]
 fio-core = { workspace = true }

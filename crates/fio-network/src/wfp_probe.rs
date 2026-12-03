@@ -4,7 +4,7 @@
 //!
 //! Carregamos `fwpuclnt.dll` em runtime (`LoadLibraryW` + `GetProcAddress`)
 //! para não criar dependência de link com `fwpuclnt.lib`: se o Windows não
-//! tiver a DLL, o Fio continua funcionando (só o diagnóstico reporta).
+//! tiver a DLL, o desjanjador continua funcionando (só o diagnóstico reporta).
 //!
 //! `FwpmEngineOpen0` é chamado com sessão `NULL` (a API cria uma sessão
 //! automática) e com `RPC_C_AUTHN_WINNT` (10), como nos exemplos do SDK.

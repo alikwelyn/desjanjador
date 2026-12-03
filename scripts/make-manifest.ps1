@@ -1,7 +1,7 @@
-# Gera o manifesto de atualização do Fio a partir dos artefatos reais.
+# Gera o manifesto de atualização do desjanjador a partir dos artefatos reais.
 #
 # Uso:
-#   ./scripts/make-manifest.ps1 -Version 0.1.0 -Installer dist/Fio-Setup-x64.exe `
+#   ./scripts/make-manifest.ps1 -Version 0.1.0 -Installer dist/Desjanjador-Setup-x64.exe `
 #       -Zip dist/fio-0.1.0-x64.zip -Out dist/manifest.json -NotesOut dist/RELEASE_NOTES.md
 #
 # O SHA-256 de cada artefato é calculado aqui; nada é inventado.
@@ -33,8 +33,8 @@ $assets = @()
 
 if ($Installer) {
     $assets += [ordered]@{
-        name   = 'Fio-Setup-x64.exe'
-        url    = "$baseUrl/Fio-Setup-x64.exe"
+        name   = 'Desjanjador-Setup-x64.exe'
+        url    = "$baseUrl/Desjanjador-Setup-x64.exe"
         sha256 = Get-Sha256 $Installer
         size   = (Get-Item $Installer).Length
         kind   = 'installer'
@@ -57,14 +57,14 @@ if ($assets.Count -eq 0) { throw 'informe -Installer e/ou -Zip' }
 if (-not $MinSupported) { $MinSupported = $Version }
 
 if (-not $Notes) {
-    $Notes = "Fio $Version — build publicada automaticamente pelo pipeline. " +
+    $Notes = "desjanjador $Version — build publicada automaticamente pelo pipeline. " +
              "Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; " +
              "não garante disponibilidade de funcionalidades restritas de terceiros."
 }
 
 $manifest = [ordered]@{
     schema        = 1
-    product       = 'fio'
+    product       = 'desjanjador'
     version       = $Version
     min_supported = $MinSupported
     channel       = $Channel
@@ -82,13 +82,13 @@ Write-Host "manifesto escrito em $Out ($($assets.Count) assets)"
 
 if ($NotesOut) {
     $lines = @()
-    $lines += "## Fio $Version"
+    $lines += "## desjanjador $Version"
     $lines += ''
     $lines += $Notes
     $lines += ''
     $lines += '### Instalação'
     $lines += ''
-    $lines += '1. Baixe `Fio-Setup-x64.exe` (instalador autocontido, requer administrador).'
+    $lines += '1. Baixe `Desjanjador-Setup-x64.exe` (instalador autocontido, requer administrador).'
     $lines += '2. Importe o perfil individual de acesso fornecido pelo administrador do servidor.'
     $lines += '3. Clique em Conectar. Não é necessário instalar Node.js, WireGuard GUI, Proton VPN ou Electron.'
     $lines += ''

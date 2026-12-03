@@ -24,7 +24,7 @@
 //!
 //! ## Limitações reais
 //!
-//! * Não é um backup genérico do sistema: só olha as rotas/DNS/MTU que o Fio
+//! * Não é um backup genérico do sistema: só olha as rotas/DNS/MTU que o desjanjador
 //!   pode ter tocado. Configuração de outra VPN/firewall não é preservada.
 //! * Se a interface do túnel sumiu (o adaptador WireGuard foi removido), as
 //!   rotas dela sumiram junto — restaurar é um no-op e o relatório diz isso em
@@ -401,11 +401,11 @@ mod tests {
 
     fn fake() -> Arc<FakeRouteOs> {
         let fake = FakeRouteOs::new();
-        fake.add_interface("Fio", 700);
+        fake.add_interface("desjanjador", 700);
         fake.add_interface("Ethernet", 12);
         fake.seed_route(OsRoute::new("192.168.0.0/16", 12).with_metric(256));
         fake.seed_route(OsRoute::new("0.0.0.0/0", 12).with_metric(256));
-        fake.seed_dns("Fio", &["1.1.1.1"]);
+        fake.seed_dns("desjanjador", &["1.1.1.1"]);
         fake.seed_mtu(700, 1420);
         Arc::new(fake)
     }
@@ -414,8 +414,8 @@ mod tests {
     fn captura_rotas_do_adaptador_e_padrao() {
         let os = fake();
         os.seed_route(OsRoute::new("10.66.0.0/24", 700).with_metric(5));
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
-        assert_eq!(snapshot.adapter, "Fio");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
+        assert_eq!(snapshot.adapter, "desjanjador");
         assert_eq!(snapshot.adapter_luid, Some(700));
         assert!(snapshot
             .routes
@@ -434,7 +434,7 @@ mod tests {
     fn restaura_rota_residual_e_recria_faltante() {
         let os = fake();
         os.seed_route(OsRoute::new("10.66.0.0/24", 700).with_metric(5));
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
 
         // Simula aplicação de política: rota nova + rota original removida.
         os.add_route(&OsRoute::new("203.0.113.0/24", 700).with_metric(5))
@@ -469,13 +469,17 @@ mod tests {
     #[test]
     fn restaura_dns_e_mtu() {
         let os = fake();
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
-        os.set_dns("Fio", &["9.9.9.9".to_string()]).expect("dns");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
+        os.set_dns("desjanjador", &["9.9.9.9".to_string()])
+            .expect("dns");
         os.set_mtu(700, 1280).expect("mtu");
 
         let report = snapshot.restore(os.as_ref()).expect("restore");
         assert!(report.complete, "{report:?}");
-        assert_eq!(os.get_dns("Fio").unwrap(), vec!["1.1.1.1".to_string()]);
+        assert_eq!(
+            os.get_dns("desjanjador").unwrap(),
+            vec!["1.1.1.1".to_string()]
+        );
         assert_eq!(os.get_mtu(700).unwrap(), Some(1420));
         assert!(report.restored.iter().any(|r| r.contains("DNS")));
         assert!(report.restored.iter().any(|r| r.contains("MTU")));
@@ -484,8 +488,8 @@ mod tests {
     #[test]
     fn restart_com_interface_ausente_nao_falha() {
         let os = Arc::new(FakeRouteOs::new());
-        os.add_interface("Fio", 700);
-        let mut snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
+        os.add_interface("desjanjador", 700);
+        let mut snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
         snapshot.routes.push(OsRoute::new("203.0.113.0/24", 700));
         // Interface desaparece (adaptador removido pelo WireGuardNT).
         let os2 = FakeRouteOs::new();
@@ -497,7 +501,7 @@ mod tests {
     #[test]
     fn snapshot_parcial_reporta_leitura_ruim() {
         let os = Arc::new(FakeRouteOs::new());
-        os.add_interface("Fio", 700);
+        os.add_interface("desjanjador", 700);
         // Snapshot de um adaptador que não existe: nada a capturar, sem falha.
         let snapshot = RouteSnapshot::capture(os.as_ref(), "Inexistente").expect("capture");
         assert!(snapshot.adapter_luid.is_none());
@@ -511,7 +515,7 @@ mod tests {
     #[test]
     fn persist_e_load_roundtrip() {
         let os = fake();
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
         let dir = std::env::temp_dir().join(format!("fio-rollback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
@@ -538,7 +542,7 @@ mod tests {
     #[test]
     fn falha_ao_restaurar_e_reportada() {
         let os = fake();
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
         os.add_route(&OsRoute::new("203.0.113.0/24", 700))
             .expect("add");
         os.fail_all(true);
@@ -550,7 +554,7 @@ mod tests {
 
     #[test]
     fn snapshot_velho_e_detectado() {
-        let mut snapshot = RouteSnapshot::empty("Fio");
+        let mut snapshot = RouteSnapshot::empty("desjanjador");
         snapshot.created_unix = now_unix() - STALE_AFTER_SECS - 10;
         assert!(snapshot.is_stale());
         snapshot.created_unix = now_unix();

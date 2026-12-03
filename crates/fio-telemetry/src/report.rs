@@ -114,7 +114,7 @@ impl Report {
             .map(|s| s.state.label_pt())
             .unwrap_or("sem status");
         format!(
-            "**Fio** · relatório `{}` · v{} · {} · {state}",
+            "**desjanjador** · relatório `{}` · v{} · {} · {state}",
             self.kind.label_pt(),
             self.build.version,
             self.platform.hostname
@@ -427,7 +427,7 @@ impl Report {
         }
 
         let mut message = DiscordMessage {
-            username: "Fio · diagnóstico".into(),
+            username: "desjanjador · diagnóstico".into(),
             content: String::new(),
             embeds,
         };

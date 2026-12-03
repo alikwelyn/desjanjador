@@ -1,6 +1,6 @@
-//! Protocolo IPC entre `Fio.exe` (interface) e `FioService.exe` (serviço).
+//! Protocolo IPC entre `desjanjador.exe` (interface) e `desjanjador-service.exe` (serviço).
 //!
-//! Transporte: Named Pipe `\\.\pipe\fio-service-v1`, mensagens JSON separadas
+//! Transporte: Named Pipe `\\.\pipe\desjanjador-service-v1`, mensagens JSON separadas
 //! por `\n` (um objeto por linha). Cada requisição carrega um `id`; a resposta
 //! ecoa o mesmo `id`. O serviço valida o SID do cliente e a ACL do pipe antes
 //! de atender qualquer coisa.

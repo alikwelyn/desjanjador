@@ -46,7 +46,7 @@ jobs:
         with:
           name: dist-package
           path: |
-            dist/fio-${{ steps.version.outputs.version }}-x64.zip
+            dist/desjanjador-${{ steps.version.outputs.version }}-x64.zip
             dist/stage/**
           if-no-files-found: error
 
@@ -75,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: dist-installer
-          path: dist/Fio-Setup-x64.exe
+          path: dist/Desjanjador-Setup-x64.exe
           if-no-files-found: error
 
   publish:
@@ -100,8 +100,8 @@ jobs:
         run: |
           ./scripts/make-manifest.ps1 `
             -Version "${{ needs.build.outputs.version }}" `
-            -Installer "dist/Fio-Setup-x64.exe" `
-            -Zip "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+            -Installer "dist/Desjanjador-Setup-x64.exe" `
+            -Zip "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
             -Out "dist/manifest.json" `
             -NotesOut "dist/RELEASE_NOTES.md"
       - name: Criar ou atualizar release
@@ -115,16 +115,16 @@ jobs:
           if ($exists) {
             Write-Host "Release $tag já existe: atualizando assets (idempotente)."
             gh release upload $tag `
-              "dist/Fio-Setup-x64.exe" `
-              "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+              "dist/Desjanjador-Setup-x64.exe" `
+              "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
               "dist/manifest.json" `
               --clobber
           } else {
             gh release create $tag `
-              "dist/Fio-Setup-x64.exe" `
-              "dist/fio-${{ needs.build.outputs.version }}-x64.zip" `
+              "dist/Desjanjador-Setup-x64.exe" `
+              "dist/desjanjador-${{ needs.build.outputs.version }}-x64.zip" `
               "dist/manifest.json" `
-              --title "Fio ${{ needs.build.outputs.version }}" `
+              --title "desjanjador ${{ needs.build.outputs.version }}" `
               --notes-file dist/RELEASE_NOTES.md
           }
       - name: Publicar manifesto no main (base do auto-update)

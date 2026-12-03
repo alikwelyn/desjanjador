@@ -68,9 +68,9 @@ mod tests {
     fn comando_existente_devolve_saida() {
         // `cmd` existe no Windows e `echo` no Linux: um dos dois sempre existe.
         #[cfg(windows)]
-        let ok = run("cmd", &["/c", "echo", "fio"]).is_some();
+        let ok = run("cmd", &["/c", "echo", "desjanjador"]).is_some();
         #[cfg(not(windows))]
-        let ok = run("echo", &["fio"]).is_some();
+        let ok = run("echo", &["desjanjador"]).is_some();
         assert!(ok, "um comando trivial precisa funcionar no host de teste");
     }
 }

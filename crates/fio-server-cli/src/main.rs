@@ -1,4 +1,4 @@
-//! Binário `fio-server` — CLI administrativa do bare metal do Fio.
+//! Binário `desjanjador-server` — CLI administrativa do bare metal do desjanjador.
 //!
 //! Este arquivo é só a "casca": define os argumentos (clap), inicializa o log,
 //! chama a biblioteca (`fio_server_cli`) e imprime o resultado. Toda a lógica
@@ -6,7 +6,7 @@
 //!
 //! ## Ajuda em pt-BR
 //!
-//! `fio-server --help`, `fio-server peer --help`, `fio-server peer add --help`
+//! `desjanjador-server --help`, `desjanjador-server peer --help`, `desjanjador-server peer add --help`
 //! documentam cada opção. Os textos abaixo usam `doc =` para explicar o efeito
 //! real de cada comando no servidor.
 
@@ -25,24 +25,24 @@ use fio_server_cli::{
     DEFAULT_WG_PORT, VERSION,
 };
 
-/// CLI administrativa do servidor do Fio.
+/// CLI administrativa do servidor do desjanjador.
 #[derive(Debug, Parser)]
 #[command(
     name = BIN_NAME,
     version = VERSION,
-    about = "Fio — provisionamento de peers, revogação e diagnóstico do servidor WireGuard",
-    long_about = "Administra o bare metal Linux do Fio: cria a configuração do servidor \
+    about = "desjanjador — provisionamento de peers, revogação e diagnóstico do servidor WireGuard",
+    long_about = "Administra o bare metal Linux do desjanjador: cria a configuração do servidor \
                   WireGuard, cadastra/revoga amigos, renderiza wg0.conf + nftables.conf e \
                   diagnostica a saúde do túnel. Não faz login, não usa telemetria e nunca \
                   imprime a chave privada do servidor.",
     propagate_version = true,
     disable_help_subcommand = true,
     after_help = "Exemplos:\n  \
-        fio-server init --dir /etc/fio --endpoint 203.0.113.10:51820\n  \
-        fio-server peer add --dir /etc/fio --name \"Fulano-PC\" --out /tmp/Fulano-PC.conf\n  \
-        fio-server render --dir /etc/fio\n  \
-        fio-server check --dir /etc/fio\n  \
-        fio-server health --dir /etc/fio --json"
+        desjanjador-server init --dir /etc/fio --endpoint 203.0.113.10:51820\n  \
+        desjanjador-server peer add --dir /etc/fio --name \"Fulano-PC\" --out /tmp/Fulano-PC.conf\n  \
+        desjanjador-server render --dir /etc/fio\n  \
+        desjanjador-server check --dir /etc/fio\n  \
+        desjanjador-server health --dir /etc/fio --json"
 )]
 struct Cli {
     /// Aumenta o nível de log no stderr (-v = info, -vv = debug, -vvv = trace).
@@ -265,7 +265,7 @@ fn main() -> ExitCode {
         Ok(code) => ExitCode::from(code as u8),
         Err(error) => {
             // Mensagem de erro sempre em stderr, em pt-BR, sem segredo.
-            eprintln!("fio-server: {error}");
+            eprintln!("desjanjador-server: {error}");
             if let CliError::Usage(_) = error {
                 eprintln!("Dica: `{BIN_NAME} --help` lista os comandos e `{BIN_NAME} <comando> --help` explica cada opção.");
             }
@@ -330,7 +330,7 @@ fn cmd_init(args: InitArgs) -> CliResult<i32> {
     };
     let outcome = commands::init(&options)?;
 
-    println!("Fio — servidor inicializado");
+    println!("desjanjador — servidor inicializado");
     println!("  diretório    : {}", outcome.paths.dir.display());
     println!("  configuração : {}", outcome.paths.config.display());
     println!(

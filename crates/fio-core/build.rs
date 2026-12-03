@@ -15,7 +15,7 @@ fn main() {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "dev".to_string());
-    println!("cargo:rustc-env=FIO_GIT_SHA={sha}");
+    println!("cargo:rustc-env=DESJANJADOR_GIT_SHA={sha}");
 
     let now = Command::new("git")
         .args(["log", "-1", "--format=%cI"])
@@ -27,13 +27,13 @@ fn main() {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "desconhecida".to_string());
-    println!("cargo:rustc-env=FIO_BUILD_DATE={now}");
+    println!("cargo:rustc-env=DESJANJADOR_BUILD_DATE={now}");
 
     let target = std::env::var("TARGET").unwrap_or_else(|_| "unknown".into());
-    println!("cargo:rustc-env=FIO_TARGET={target}");
+    println!("cargo:rustc-env=DESJANJADOR_TARGET={target}");
 
     let profile = std::env::var("PROFILE").unwrap_or_else(|_| "unknown".into());
-    println!("cargo:rustc-env=FIO_PROFILE={profile}");
+    println!("cargo:rustc-env=DESJANJADOR_PROFILE={profile}");
 
     let _ = PathBuf::new();
 }

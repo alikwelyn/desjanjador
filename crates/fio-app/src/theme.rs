@@ -1,4 +1,4 @@
-//! Tema visual do Fio: cores, fontes e métricas.
+//! Tema visual do desjanjador: cores, fontes e métricas.
 //!
 //! Todas as medidas são **unidades lógicas de 96 DPI**; [`Metrics::s`] converte
 //! para pixels físicos com o fator de DPI da janela. A interface inteira é

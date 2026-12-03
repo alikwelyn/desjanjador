@@ -1,4 +1,4 @@
-# Gera os ícones do Fio (.ico multi-resolução) sem dependências externas.
+# Gera os ícones do desjanjador (.ico multi-resolução) sem dependências externas.
 #
 # Uso: ./scripts/make-icon.ps1 [-Out installer/resources/fio.ico]
 #

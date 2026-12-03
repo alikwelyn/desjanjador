@@ -618,7 +618,7 @@ impl RouteOs for FakeRouteOs {
                 alias: alias.clone(),
                 if_index: (*luid as u32) & 0xFFFF,
                 mtu: state.mtu.get(luid).copied().unwrap_or(1420),
-                is_tunnel: alias.starts_with("Fio") || alias.contains("WireGuard"),
+                is_tunnel: alias.starts_with("desjanjador") || alias.contains("WireGuard"),
             })
             .collect())
     }
@@ -1173,7 +1173,7 @@ impl WfpPolicy {
                 ok: false,
                 detail: format!(
                     "NÃO IMPLEMENTADO. Filtragem por app exigiria FWPM_CONDITION_ALE_APP_ID + \
-                     camada de callout (redirect) para o adaptador '{}'. Hoje o Fio só faz \
+                     camada de callout (redirect) para o adaptador '{}'. Hoje o desjanjador só faz \
                      roteamento por destino via tabela de rotas.",
                     self.adapter
                 ),
@@ -1218,13 +1218,13 @@ mod tests {
 
     fn relay() -> PolicyAction {
         PolicyAction::Relay {
-            adapter: "Fio".into(),
+            adapter: "desjanjador".into(),
         }
     }
 
     fn fake() -> Arc<FakeRouteOs> {
         let fake = FakeRouteOs::new();
-        fake.add_interface("Fio", 700);
+        fake.add_interface("desjanjador", 700);
         fake.add_interface("Ethernet", 12);
         Arc::new(fake)
     }
@@ -1232,8 +1232,8 @@ mod tests {
     #[test]
     fn plano_por_destino_cria_rotas_de_relay() {
         let os = fake();
-        let policy = DestinationRoutesPolicy::new(os.clone(), "Fio");
-        let req = PolicyRequest::new("Fio")
+        let policy = DestinationRoutesPolicy::new(os.clone(), "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("203.0.113.0/24", relay())]);
         let plan = policy.plan(&req).expect("plano");
         assert_eq!(plan.kind, PolicyKind::DestinationRoutes);
@@ -1248,9 +1248,9 @@ mod tests {
     #[test]
     fn plano_recusa_app_com_not_supported() {
         let os = fake();
-        let policy = DestinationRoutesPolicy::new(os, "Fio");
-        let req =
-            PolicyRequest::new("Fio").with_rules(vec![PolicyRule::app("Discord.exe", relay())]);
+        let policy = DestinationRoutesPolicy::new(os, "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
+            .with_rules(vec![PolicyRule::app("Discord.exe", relay())]);
         let err = policy.plan(&req).unwrap_err();
         assert!(matches!(err, FioError::NotSupported(_)));
         assert!(err.to_string().contains("aplicativo"));
@@ -1259,8 +1259,8 @@ mod tests {
     #[test]
     fn plano_recusa_bloqueio_e_kill_switch() {
         let os = fake();
-        let policy = DestinationRoutesPolicy::new(os, "Fio");
-        let req = PolicyRequest::new("Fio").with_rules(vec![PolicyRule::destination(
+        let policy = DestinationRoutesPolicy::new(os, "desjanjador");
+        let req = PolicyRequest::new("desjanjador").with_rules(vec![PolicyRule::destination(
             "1.2.3.0/24",
             PolicyAction::Block,
         )]);
@@ -1269,7 +1269,7 @@ mod tests {
             FioError::NotSupported(_)
         ));
 
-        let mut req2 = PolicyRequest::new("Fio");
+        let mut req2 = PolicyRequest::new("desjanjador");
         req2.kill_switch = true;
         assert!(matches!(
             policy.plan(&req2).unwrap_err(),
@@ -1280,11 +1280,11 @@ mod tests {
     #[test]
     fn plano_rejeita_adaptador_errado_e_cidr_invalido() {
         let os = fake();
-        let policy = DestinationRoutesPolicy::new(os, "Fio");
+        let policy = DestinationRoutesPolicy::new(os, "desjanjador");
         let req = PolicyRequest::new("Outro");
         assert!(policy.plan(&req).is_err());
 
-        let bad = PolicyRequest::new("Fio")
+        let bad = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("300.1.1.1/33", relay())]);
         assert!(policy.plan(&bad).is_err());
     }
@@ -1292,8 +1292,8 @@ mod tests {
     #[test]
     fn apply_revert_verify_no_fake() {
         let os = fake();
-        let mut policy = DestinationRoutesPolicy::new(os.clone(), "Fio");
-        let req = PolicyRequest::new("Fio")
+        let mut policy = DestinationRoutesPolicy::new(os.clone(), "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("203.0.113.0/24", relay())]);
         let plan = policy.plan(&req).expect("plano");
 
@@ -1324,8 +1324,8 @@ mod tests {
     #[test]
     fn apply_e_idempotente() {
         let os = fake();
-        let mut policy = DestinationRoutesPolicy::new(os.clone(), "Fio");
-        let req = PolicyRequest::new("Fio")
+        let mut policy = DestinationRoutesPolicy::new(os.clone(), "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("198.51.100.0/24", relay())]);
         let plan = policy.plan(&req).expect("plano");
         policy.apply(&plan).expect("apply 1");
@@ -1341,8 +1341,8 @@ mod tests {
     #[test]
     fn apply_falha_quando_adaptador_nao_existe() {
         let os = Arc::new(FakeRouteOs::new());
-        let mut policy = DestinationRoutesPolicy::new(os, "Fio");
-        let req = PolicyRequest::new("Fio")
+        let mut policy = DestinationRoutesPolicy::new(os, "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("203.0.113.0/24", relay())]);
         let plan = policy.plan(&req).expect("plano");
         let err = policy.apply(&plan).unwrap_err();
@@ -1352,8 +1352,8 @@ mod tests {
     #[test]
     fn apply_reporta_erro_do_os_sem_silenciar() {
         let os = fake();
-        let mut policy = DestinationRoutesPolicy::new(os.clone(), "Fio");
-        let req = PolicyRequest::new("Fio")
+        let mut policy = DestinationRoutesPolicy::new(os.clone(), "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("203.0.113.0/24", relay())]);
         let plan = policy.plan(&req).expect("plano");
         os.fail_next("tabela de rotas cheia");
@@ -1364,8 +1364,8 @@ mod tests {
     #[test]
     fn plano_adulterado_e_recusado() {
         let os = fake();
-        let mut policy = DestinationRoutesPolicy::new(os, "Fio");
-        let req = PolicyRequest::new("Fio")
+        let mut policy = DestinationRoutesPolicy::new(os, "desjanjador");
+        let req = PolicyRequest::new("desjanjador")
             .with_rules(vec![PolicyRule::destination("203.0.113.0/24", relay())]);
         let mut plan = policy.plan(&req).expect("plano");
         plan.routes.push(PlannedRoute {
@@ -1380,23 +1380,29 @@ mod tests {
     #[test]
     fn dns_aplicado_e_revertido() {
         let os = fake();
-        os.seed_dns("Fio", &["1.1.1.1"]);
-        let mut policy = DestinationRoutesPolicy::new(os.clone(), "Fio");
-        let mut req = PolicyRequest::new("Fio");
+        os.seed_dns("desjanjador", &["1.1.1.1"]);
+        let mut policy = DestinationRoutesPolicy::new(os.clone(), "desjanjador");
+        let mut req = PolicyRequest::new("desjanjador");
         req.dns_servers = vec!["10.66.0.1".into()];
         req.block_dns_leak = true;
         let plan = policy.plan(&req).expect("plano");
         policy.apply(&plan).expect("apply");
-        assert_eq!(os.get_dns("Fio").unwrap(), vec!["10.66.0.1".to_string()]);
+        assert_eq!(
+            os.get_dns("desjanjador").unwrap(),
+            vec!["10.66.0.1".to_string()]
+        );
         policy.revert(&plan).expect("revert");
-        assert_eq!(os.get_dns("Fio").unwrap(), vec!["1.1.1.1".to_string()]);
+        assert_eq!(
+            os.get_dns("desjanjador").unwrap(),
+            vec!["1.1.1.1".to_string()]
+        );
     }
 
     #[test]
     fn rede_local_fica_direta() {
         let os = fake();
-        let policy = DestinationRoutesPolicy::new(os, "Fio");
-        let req = PolicyRequest::new("Fio").with_rules(vec![PolicyRule::all(relay())]);
+        let policy = DestinationRoutesPolicy::new(os, "desjanjador");
+        let req = PolicyRequest::new("desjanjador").with_rules(vec![PolicyRule::all(relay())]);
         let plan = policy.plan(&req).expect("plano");
         assert!(
             plan.routes
@@ -1409,8 +1415,8 @@ mod tests {
 
     #[test]
     fn noop_nunca_falha_e_nao_aplica_nada() {
-        let mut policy = NoopPolicy::new("Fio");
-        let mut req = PolicyRequest::new("Fio");
+        let mut policy = NoopPolicy::new("desjanjador");
+        let mut req = PolicyRequest::new("desjanjador");
         req.kill_switch = true;
         let plan = policy.plan(&req).expect("plano noop");
         assert_eq!(plan.kind, PolicyKind::Noop);
@@ -1422,8 +1428,8 @@ mod tests {
 
     #[test]
     fn wfp_e_pesquisa_e_devolve_not_supported() {
-        let policy = WfpPolicy::new("Fio");
-        let req = PolicyRequest::new("Fio");
+        let policy = WfpPolicy::new("desjanjador");
+        let req = PolicyRequest::new("desjanjador");
         assert!(matches!(
             policy.plan(&req).unwrap_err(),
             FioError::NotSupported(_)
@@ -1443,7 +1449,7 @@ mod tests {
             config.routing.mode,
             fio_core::config::RoutingMode::FullTunnel
         );
-        let req = PolicyRequest::from_config(&config, "Fio");
+        let req = PolicyRequest::from_config(&config, "desjanjador");
         assert_eq!(req.rules.len(), 1);
         match &req.rules[0].scope {
             RuleScope::Destination { cidr } => assert_eq!(cidr, "0.0.0.0/0"),
@@ -1451,7 +1457,7 @@ mod tests {
         }
         assert!(matches!(req.rules[0].action, PolicyAction::Relay { .. }));
         // Com um RouteOs falso o plano é montável (nenhum teste toca a rede real).
-        let policy = DestinationRoutesPolicy::new(fake(), "Fio");
+        let policy = DestinationRoutesPolicy::new(fake(), "desjanjador");
         let plan = policy.plan(&req).expect("túnel integral deve planejar");
         assert_eq!(plan.kind, PolicyKind::DestinationRoutes);
         assert!(!plan.rules.is_empty());
@@ -1463,13 +1469,13 @@ mod tests {
         // declarada do produto (WFP em pesquisa), não um bug escondido.
         let mut config = fio_core::Config::default();
         config.routing.mode = fio_core::config::RoutingMode::Selective;
-        let req = PolicyRequest::from_config(&config, "Fio");
+        let req = PolicyRequest::from_config(&config, "desjanjador");
         assert_eq!(req.rules.len(), 3, "config padrão tem 3 regras por app");
         assert!(req
             .rules
             .iter()
             .all(|r| matches!(r.scope, RuleScope::App { .. })));
-        let policy = DestinationRoutesPolicy::new(fake(), "Fio");
+        let policy = DestinationRoutesPolicy::new(fake(), "desjanjador");
         assert!(matches!(
             policy.plan(&req).unwrap_err(),
             FioError::NotSupported(_)
@@ -1491,13 +1497,13 @@ mod tests {
             enabled: true,
             note: "voz do Discord (exemplo)".into(),
         }];
-        let req = PolicyRequest::from_config(&config, "Fio");
+        let req = PolicyRequest::from_config(&config, "desjanjador");
         assert_eq!(req.rules.len(), 1);
         match &req.rules[0].scope {
             RuleScope::Destination { cidr } => assert_eq!(cidr, "162.159.128.0/18"),
             other => panic!("esperava destino, veio {other:?}"),
         }
-        let policy = DestinationRoutesPolicy::new(fake(), "Fio");
+        let policy = DestinationRoutesPolicy::new(fake(), "desjanjador");
         assert!(policy.plan(&req).is_ok());
     }
 

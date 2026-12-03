@@ -46,7 +46,7 @@ fn default_schema() -> u32 {
     MANIFEST_SCHEMA
 }
 fn default_product() -> String {
-    "fio".to_string()
+    "desjanjador".to_string()
 }
 fn default_channel() -> String {
     "stable".to_string()
@@ -162,15 +162,15 @@ mod tests {
         format!(
             r#"{{
   "schema": 1,
-  "product": "fio",
+  "product": "desjanjador",
   "version": "{version}",
   "min_supported": "{min}",
   "channel": "stable",
   "released_at": "2026-12-02T21:00:00Z",
-  "notes": "Primeira versão pública do Fio.",
+  "notes": "Primeira versão pública do desjanjador.",
   "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.1.0",
   "assets": [
-    {{"name":"Fio-Setup-x64.exe","url":"https://example.invalid/Fio-Setup-x64.exe","sha256":"{sha}","size":1234,"kind":"installer"}},
+    {{"name":"Desjanjador-Setup-x64.exe","url":"https://example.invalid/Desjanjador-Setup-x64.exe","sha256":"{sha}","size":1234,"kind":"installer"}},
     {{"name":"fio-x64.zip","url":"https://example.invalid/fio-x64.zip","sha256":"{sha}","size":999,"kind":"portable"}}
   ]
 }}"#,
@@ -184,7 +184,7 @@ mod tests {
         assert_eq!(m.version, "0.1.0");
         assert_eq!(m.semver().unwrap(), semver::Version::new(0, 1, 0));
         let inst = m.installer().unwrap();
-        assert_eq!(inst.name, "Fio-Setup-x64.exe");
+        assert_eq!(inst.name, "Desjanjador-Setup-x64.exe");
         assert_eq!(inst.kind, AssetKind::Installer);
     }
 

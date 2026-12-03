@@ -1,6 +1,6 @@
-# Segurança — Fio v0.1.0
+# Segurança — desjanjador v0.1.0
 
-Modelo de ameaças honesto: o Fio roda em um Windows pessoal, com um serviço privilegiado
+Modelo de ameaças honesto: o desjanjador roda em um Windows pessoal, com um serviço privilegiado
 que altera a configuração de rede. O que dá para proteger, protegemos; o que não dá, está
 listado no fim.
 
@@ -12,7 +12,7 @@ listado no fim.
 | Chave privada do servidor | `server.key` no bare metal (0600) | compromete a rede inteira |
 | Configuração aplicada (rotas/DNS) | `state.toml` + tabela de rotas | rede quebrada se ficar inconsistente |
 | Canal IPC | Named Pipe | comando privilegiado (conectar/derrubar rotas) |
-| Binário/instalador | `%ProgramFiles%\Fio` | execução privilegiada |
+| Binário/instalador | `%ProgramFiles%\desjanjador` | execução privilegiada |
 | Manifesto de atualização | `main:dist/manifest.json` | vetor de atualização maliciosa |
 
 ## 2. Adversários considerados
@@ -57,7 +57,7 @@ zerada por `zeroize`.
 de rede. Além da ACL, o serviço valida o **SID do cliente**, porque ACL errada é o tipo de
 bug que não aparece em teste feliz.
 
-**Caminho da DLL.** `LoadLibrary("wireguard.dll")` é a receita de hijack. O Fio usa caminho
+**Caminho da DLL.** `LoadLibrary("wireguard.dll")` é a receita de hijack. O desjanjador usa caminho
 absoluto, busca restrita e hash. Se o hash não bate, o motor real não carrega e o serviço
 reporta erro — não há downgrade silencioso para um "modo compatível".
 
@@ -80,12 +80,12 @@ contenha. O relatório inclui hostname/usuário do dono da máquina — é o web
   conta do repositório permite publicar versão maliciosa. Mitigação recomendada: 2FA
   obrigatório, branch protection e, no futuro, assinar o manifesto (minisign/Ed25519).
 - **wireguard.dll**: confiamos na origem oficial (wireguard.com) e no hash registrado; a
-  verificação de assinatura embutida na DLL não é feita pelo Fio.
-- **Rede do servidor**: o Fio não substitui hardening do host (SSH, atualizações, fail2ban).
+  verificação de assinatura embutida na DLL não é feita pelo desjanjador.
+- **Rede do servidor**: o desjanjador não substitui hardening do host (SSH, atualizações, fail2ban).
 
 ## 6. Escopo de uso
 
-O Fio é um utilitário de rede para **conexões autorizadas no servidor do próprio dono do
+O desjanjador é um utilitário de rede para **conexões autorizadas no servidor do próprio dono do
 projeto**. Ele não modifica clientes de terceiros, não injeta código em outros processos,
 não lê credenciais de terceiros e não contorna suspensões ou bloqueios de plataformas.
 O dono do servidor é responsável pelos peers que autoriza e pelo tráfego que eles geram.

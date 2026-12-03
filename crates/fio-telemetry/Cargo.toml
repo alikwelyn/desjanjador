@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — relatório de diagnóstico sanitizado e envio para o webhook do dono do projeto"
+description = "desjanjador — relatório de diagnóstico sanitizado e envio para o webhook do dono do projeto"
 
 [dependencies]
 fio-core = { workspace = true }

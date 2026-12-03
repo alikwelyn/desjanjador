@@ -51,13 +51,14 @@ fn config_padrao_nao_contem_segredo_nem_endpoint_exposto() {
 fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
     let dir = tmp("update");
     let payload = b"instalador-falso-do-teste";
-    let payload_path = dir.join("Fio-Setup-x64.exe");
+    let payload_path = dir.join("Desjanjador-Setup-x64.exe");
     std::fs::write(&payload_path, payload).unwrap();
 
     let manifest = Manifest {
         schema: 1,
-        product: "fio".into(),
-        version: "0.2.0".into(),
+        product: "desjanjador".into(),
+        // Versão futura em relação à instalada, para exercitar o bloqueio.
+        version: "99.0.0".into(),
         min_supported: "0.1.0".into(),
         channel: "stable".into(),
         released_at: "2026-12-03T00:00:00Z".into(),
@@ -65,7 +66,7 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
         release_url: None,
         mandatory: false,
         assets: vec![Asset {
-            name: "Fio-Setup-x64.exe".into(),
+            name: "Desjanjador-Setup-x64.exe".into(),
             url: file_url(&payload_path),
             sha256: sha256_hex(payload),
             size: payload.len() as u64,
@@ -82,7 +83,7 @@ fn atualizacao_obrigatoria_bloqueia_ate_instalar() {
     let decision = checker.check().unwrap();
     assert!(decision.required);
     assert!(decision.blocking(), "produção usa enforcement hard");
-    assert_eq!(decision.latest.as_deref(), Some("0.2.0"));
+    assert_eq!(decision.latest.as_deref(), Some("99.0.0"));
 
     // Download + verificação.
     let out = checker
@@ -139,7 +140,7 @@ fn extensao_de_instalador_nao_pode_escapar_do_diretorio() {
             || safe_file_name("..\\..\\Windows\\System32\\evil.exe").unwrap() == "evil.exe"
     );
     assert_eq!(
-        safe_file_name("Fio-Setup-x64.exe").unwrap(),
-        "Fio-Setup-x64.exe"
+        safe_file_name("Desjanjador-Setup-x64.exe").unwrap(),
+        "Desjanjador-Setup-x64.exe"
     );
 }

@@ -1,4 +1,4 @@
-# Arquitetura — Fio v0.1.0
+# Arquitetura — desjanjador v0.1.0
 
 Este documento registra **decisões**, não intenções. Onde algo é pesquisa, está marcado.
 
@@ -10,7 +10,7 @@ Este documento registra **decisões**, não intenções. Onde algo é pesquisa, 
    no meio, a inicialização reconcilia (`Recovering` → rollback → `Disconnected`).
 3. **Falha explícita.** Nada de `unwrap()` em produção, nada de "conectado" sem handshake.
    Se uma métrica não pode ser lida, ela é `None` e o diagnóstico diz por quê.
-4. **Interface não processa pacotes.** `Fio.exe` só fala JSON com o serviço.
+4. **Interface não processa pacotes.** `desjanjador.exe` só fala JSON com o serviço.
 5. **Sem criptografia própria.** Nunca.
 6. **Sem dependências de runtime.** Nenhum Node, Electron, WebView, .NET gerenciado.
 
@@ -24,9 +24,9 @@ Este documento registra **decisões**, não intenções. Onde algo é pesquisa, 
 | `fio-network` | lib | `TunnelEngine` (WireGuard real + mock), `PolicyEngine`, rollback, diagnóstico | core, security |
 | `fio-update` | lib | manifesto, decisão de atualização, download verificado, cache | core, http |
 | `fio-telemetry` | lib | relatório sanitizado, payload de webhook, fila offline | core, http |
-| `fio-service` | bin `FioService.exe` | SCM, IPC, lifecycle, health, recovery, update gate | todas as libs |
-| `fio-app` | bin `Fio.exe` | Win32 (GDI), tray, tela única, gate de atualização | core, update, telemetry |
-| `fio-server-cli` | bin `fio-server` | provisionamento de peers, render de config, health do bare metal | core |
+| `fio-service` | bin `desjanjador-service.exe` | SCM, IPC, lifecycle, health, recovery, update gate | todas as libs |
+| `fio-app` | bin `desjanjador.exe` | Win32 (GDI), tray, tela única, gate de atualização | core, update, telemetry |
+| `fio-server-cli` | bin `desjanjador-server` | provisionamento de peers, render de config, health do bare metal | core |
 
 ## 3. Máquina de estados
 
@@ -54,13 +54,13 @@ Propriedades garantidas por `fio_core::state`:
 - transições validadas (`is_valid_transition`) — `Disconnected → Connected` é impossível;
 - `StateMachine::force` existe **apenas** para recuperação (e é auditado);
 - `generation` monotônica identifica cada aplicação de política;
-- `StateSnapshot` em `%ProgramData%\Fio\state.toml` guarda `network_applied`,
+- `StateSnapshot` em `%ProgramData%\desjanjador\state.toml` guarda `network_applied`,
   `policy_applied`, `adapter_created` e `partial`; `needs_reconciliation()` decide se o
   start precisa desfazer antes de aceitar comandos.
 
 ## 4. IPC (Named Pipe)
 
-- Nome: `\\.\pipe\fio-service-v1`; `PIPE_NAME_LOCAL = fio-service-v1`.
+- Nome: `\\.\pipe\desjanjador-service-v1`; `PIPE_NAME_LOCAL = desjanjador-service-v1`.
 - Formato: **JSON por linha**, `{"id":N,"req":{...}}` → `{"id":N,"res":{...}}`.
 - ACL: DACL explícita (SYSTEM + Administradores + usuário interativo). Não há SID de rede
   no DACL, então o pipe **não** é acessível remotamente, mesmo com `\\pipe\\` mapeado.
@@ -179,14 +179,14 @@ dist/manifest.json (main)  ──► fio-update::UpdateChecker::check()
 
 | Arquivo | Local | Conteúdo | ACL |
 | --- | --- | --- | --- |
-| `config.toml` | `%ProgramData%\Fio` | configuração, perfil (sem chaves) | Admins/SYSTEM |
-| `secrets.dat` | `%ProgramData%\Fio` | blobs DPAPI das chaves privadas | Admins/SYSTEM |
-| `state.toml` | `%ProgramData%\Fio` | snapshot de reconciliação | Admins/SYSTEM |
-| `audit.jsonl` | `%ProgramData%\Fio\logs` | auditoria rotativa (JSONL) | Admins/SYSTEM |
-| `update-cache.json` | `%LOCALAPPDATA%\Fio` | última decisão de atualização | usuário |
-| `telemetry-queue.jsonl` | `%LOCALAPPDATA%\Fio` | relatórios pendentes | usuário |
+| `config.toml` | `%ProgramData%\desjanjador` | configuração, perfil (sem chaves) | Admins/SYSTEM |
+| `secrets.dat` | `%ProgramData%\desjanjador` | blobs DPAPI das chaves privadas | Admins/SYSTEM |
+| `state.toml` | `%ProgramData%\desjanjador` | snapshot de reconciliação | Admins/SYSTEM |
+| `audit.jsonl` | `%ProgramData%\desjanjador\logs` | auditoria rotativa (JSONL) | Admins/SYSTEM |
+| `update-cache.json` | `%LOCALAPPDATA%\desjanjador` | última decisão de atualização | usuário |
+| `telemetry-queue.jsonl` | `%LOCALAPPDATA%\desjanjador` | relatórios pendentes | usuário |
 
-`FIO_DATA_DIR` move tudo para uma raiz isolada (usado por testes, CI e `--selftest`).
+`DESJANJADOR_DATA_DIR` move tudo para uma raiz isolada (usado por testes, CI e `--selftest`).
 
 ## 9. Decisões e trade-offs
 
@@ -211,4 +211,4 @@ dist/manifest.json (main)  ──► fio-update::UpdateChecker::check()
 4. **Assinatura de código**: um instalador não assinado gera aviso do SmartScreen. O
    pipeline já prevê `SignTool`, mas o certificado é custo externo.
 5. **Drivers e políticas da Microsoft**: qualquer driver de terceiro precisa ser assinado
-   e compatível; o Fio não exige desativar Defender/Secure Boot em nenhum cenário.
+   e compatível; o desjanjador não exige desativar Defender/Secure Boot em nenhum cenário.

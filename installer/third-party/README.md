@@ -6,7 +6,7 @@ oficial, confere o hash e só então compila o `setup.iss`.
 
 ## `wireguard.dll` — a única DLL de terceiro que vai junto
 
-O Fio fala com o driver do WireGuard no Windows usando a API de embedding
+O desjanjador fala com o driver do WireGuard no Windows usando a API de embedding
 oficial (o mesmo caminho do cliente oficial da WireGuard). A DLL precisa ser a
 **oficial, x64, compilada a partir da fonte oficial**.
 
@@ -55,7 +55,7 @@ o projeto upstream publica a DLL sob a mesma licença do repositório
 (`COPYING`, MIT), com a ressalva de que o driver assinado do kernel
 (`wintun.dll`/driver WireGuard) é um componente separado.
 
-Regras que o Fio segue (e você deve manter):
+Regras que o desjanjador segue (e você deve manter):
 
 1. **Não remova** os avisos de copyright do arquivo.
 2. Inclua a licença junto do binário: ponha o `COPYING` do wireguard-windows em
@@ -75,10 +75,10 @@ installer/
 ├── third-party/
 │   └── wireguard.dll          <- baixado/compilado, NÃO versionado
 ├── licenses/
-│   ├── fio-MIT.txt            <- licença do próprio Fio
+│   ├── fio-MIT.txt            <- licença do próprio desjanjador
 │   └── wireguard-windows-MIT.txt
 └── resources/
-    └── Fio.ico                <- opcional
+    └── desjanjador.ico                <- opcional
 ```
 
 Se `wireguard.dll` não existir na hora de instalar, o instalador **avisa** (via

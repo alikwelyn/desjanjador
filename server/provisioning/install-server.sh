@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Fio — provisionamento do servidor (bare metal Debian/Ubuntu)
+# desjanjador — provisionamento do servidor (bare metal Debian/Ubuntu)
 # =============================================================================
-# Instala e configura, de forma IDEMPOTENTE, tudo que o servidor do Fio precisa:
+# Instala e configura, de forma IDEMPOTENTE, tudo que o servidor do desjanjador precisa:
 #
 #   1. pacotes: wireguard, wireguard-tools, nftables, curl, jq
 #   2. sysctl:   net.ipv4.ip_forward=1 e net.ipv6.conf.all.forwarding=1
-#   3. binário:  fio-server em /usr/local/bin (cópia ou build)
+#   3. binário:  desjanjador-server em /usr/local/bin (cópia ou build)
 #   4. config:   /etc/fio/{server.toml,server.key,peers.json} (init se faltar)
 #   5. artefatos: /etc/fio/{wg0.conf,nftables.conf,peers.nft} + /etc/wireguard
 #   6. units:    fio-firewall, fio-wg, fio-health(.timer), fio-monitor(.timer)
@@ -14,7 +14,7 @@
 #
 # Uso:
 #   sudo ./install-server.sh --endpoint 203.0.113.10:51820
-#   sudo ./install-server.sh --binary ./fio-server            # binário pronto
+#   sudo ./install-server.sh --binary ./desjanjador-server            # binário pronto
 #   sudo ./install-server.sh --uninstall                      # remove (mantém /etc/fio)
 #   sudo ./install-server.sh --uninstall --purge              # remove TUDO
 #
@@ -26,7 +26,7 @@
 #   --ssh-port PORTA        porta SSH a liberar no firewall (padrão 22)
 #   --wan IFACE             interface WAN do firewall (padrão auto)
 #   --dir DIR               diretório de configuração (padrão /etc/fio)
-#   --binary ARQUIVO        instala este `fio-server` já compilado
+#   --binary ARQUIVO        instala este `desjanjador-server` já compilado
 #   --no-monitor            não instala o coletor de métricas
 #   --no-health             não instala o timer de diagnóstico
 #   --force                 segue em distro não suportada / refaz config
@@ -34,7 +34,7 @@
 #   -h | --help             esta ajuda
 #
 # Requisitos: root, systemd, nftables >= 0.9.8, kernel com módulo wireguard.
-# Testado em Debian 12 e Ubuntu 22.04/24.04. Nada aqui é específico do Fio
+# Testado em Debian 12 e Ubuntu 22.04/24.04. Nada aqui é específico do desjanjador
 # Cloud: é o seu próprio servidor.
 # =============================================================================
 
@@ -45,7 +45,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 FIO_DIR="/etc/fio"
 WG_DIR="/etc/wireguard"
-BIN_PATH="/usr/local/bin/fio-server"
+BIN_PATH="/usr/local/bin/desjanjador-server"
 MONITOR_PATH="/usr/local/lib/fio/fio-monitor.sh"
 STATE_DIR="/var/lib/fio"
 SYSCTL_FILE="/etc/sysctl.d/99-fio.conf"
@@ -126,7 +126,7 @@ require_root() {
 }
 
 require_systemd() {
-    [[ -d /run/systemd/system ]] || die "este host não está com systemd ativo; o Fio depende dele"
+    [[ -d /run/systemd/system ]] || die "este host não está com systemd ativo; o desjanjador depende dele"
     command -v systemctl >/dev/null 2>&1 || die "systemctl não encontrado"
 }
 
@@ -159,7 +159,7 @@ validate_inputs() {
 }
 
 # ---------------------------------------------------------------------------
-# Instalação/atualização do binário fio-server
+# Instalação/atualização do binário desjanjador-server
 # ---------------------------------------------------------------------------
 install_binary() {
     local source_bin=""
@@ -168,16 +168,16 @@ install_binary() {
         [[ -f "$BINARY_SRC" ]] || die "--binary: arquivo não encontrado: $BINARY_SRC"
         source_bin="$BINARY_SRC"
         log "usando binário informado: $source_bin"
-    elif command -v fio-server >/dev/null 2>&1; then
-        source_bin="$(command -v fio-server)"
-        log "usando fio-server do PATH: $source_bin"
+    elif command -v desjanjador-server >/dev/null 2>&1; then
+        source_bin="$(command -v desjanjador-server)"
+        log "usando desjanjador-server do PATH: $source_bin"
     elif command -v cargo >/dev/null 2>&1 && [[ -f "${REPO_ROOT}/Cargo.toml" ]]; then
-        log "compilando fio-server a partir do repositório (pode levar alguns minutos)"
+        log "compilando desjanjador-server a partir do repositório (pode levar alguns minutos)"
         ( cd "$REPO_ROOT" && cargo build --release -p fio-server-cli )
-        source_bin="${REPO_ROOT}/target/release/fio-server"
+        source_bin="${REPO_ROOT}/target/release/desjanjador-server"
         [[ -f "$source_bin" ]] || die "build não produziu $source_bin"
     else
-        die "não encontrei o binário fio-server. Opções: --binary <arquivo>, \
+        die "não encontrei o binário desjanjador-server. Opções: --binary <arquivo>, \
 instalar em /usr/local/bin antes, ou rodar a partir do repositório com cargo instalado."
     fi
 
@@ -226,9 +226,9 @@ configure_sysctl() {
     local tmp
     tmp="$(mktemp)"
     cat > "$tmp" <<'EOF'
-# Fio — encaminhamento de pacotes para os peers do túnel WireGuard.
+# desjanjador — encaminhamento de pacotes para os peers do túnel WireGuard.
 # Gerado por server/provisioning/install-server.sh. Pode ser removido junto
-# com o Fio (o script --uninstall --purge faz isso).
+# com o desjanjador (o script --uninstall --purge faz isso).
 #
 # Sem estas duas linhas os peers conectam no túnel mas não alcançam a
 # internet: o kernel recebe o pacote e não encaminha.
@@ -253,7 +253,7 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
-# Configuração do Fio (/etc/fio)
+# Configuração do desjanjador (/etc/fio)
 # ---------------------------------------------------------------------------
 ensure_config() {
     install -d -m 0700 "$FIO_DIR"
@@ -308,7 +308,7 @@ render_artifacts() {
 apply_firewall() {
     [[ -f "$FIO_DIR/nftables.conf" ]] || die "nftables.conf não foi renderizado"
     # Aviso honesto: o ruleset tem `policy drop` no input.
-    warn "aplicando o firewall do Fio: a chain INPUT entra com policy drop."
+    warn "aplicando o firewall do desjanjador: a chain INPUT entra com policy drop."
     warn "As portas liberadas são apenas SSH ($SSH_PORT), WireGuard/udp ($WG_PORT) e ICMP."
     warn "Se você expõe outros serviços (HTTP, rsync...), abra as portas em"
     warn "$FIO_DIR/nftables.conf ANTES de reiniciar a máquina."
@@ -325,9 +325,9 @@ install_unit() {
     local source="$1" target="$2" iface_subst="${3:-}"
     [[ -f "$source" ]] || die "unit não encontrada no repositório: $source"
     # As units no repositório usam os caminhos padrão (/etc/fio, wg0 e
-    # /usr/local/bin/fio-server); aqui ajustamos para o que foi configurado.
+    # /usr/local/bin/desjanjador-server); aqui ajustamos para o que foi configurado.
     sed -e "s#/etc/fio#${FIO_DIR}#g" \
-        -e "s#/usr/local/bin/fio-server#${BIN_PATH}#g" \
+        -e "s#/usr/local/bin/desjanjador-server#${BIN_PATH}#g" \
         "$source" > "$target"
     if [[ -n "$iface_subst" ]]; then
         # A unit é escrita para wg0; ajustamos para a interface configurada.
@@ -392,20 +392,20 @@ O túnel está de pé com a interface ${C_BOLD}${IFACE}${C_RESET} na rede ${C_BO
 Próximos passos — crie o primeiro amigo e entregue o perfil:
 
   ${C_BOLD}1.${C_RESET} criar o peer e salvar o perfil num arquivo:
-       sudo fio-server peer add --dir ${FIO_DIR} --name "Fulano-PC" \\
+       sudo desjanjador-server peer add --dir ${FIO_DIR} --name "Fulano-PC" \\
             --note "notebook do Fulano" --out /tmp/Fulano-PC.conf
 
   ${C_BOLD}2.${C_RESET} renderizar e recarregar o servidor com o novo peer:
-       sudo fio-server render --dir ${FIO_DIR}
+       sudo desjanjador-server render --dir ${FIO_DIR}
        sudo systemctl restart fio-firewall.service
        sudo wg syncconf ${IFACE} <(wg-quick strip ${IFACE})   # sem derrubar o túnel
 
   ${C_BOLD}3.${C_RESET} validar depois de qualquer mudança:
-       sudo fio-server check --dir ${FIO_DIR}
-       sudo fio-server health --dir ${FIO_DIR}
+       sudo desjanjador-server check --dir ${FIO_DIR}
+       sudo desjanjador-server health --dir ${FIO_DIR}
 
   ${C_BOLD}4.${C_RESET} entregar /tmp/Fulano-PC.conf ao amigo (canal privado) e
-     importar no app Fio. Apague o arquivo depois do import.
+     importar no app desjanjador. Apague o arquivo depois do import.
 
 Diagnóstico rápido:
   systemctl status fio-wg fio-firewall --no-pager
@@ -422,7 +422,7 @@ EOF
 # Desinstalação
 # ---------------------------------------------------------------------------
 uninstall() {
-    log "removendo o Fio deste host"
+    log "removendo o desjanjador deste host"
 
     local units=(fio-monitor.timer fio-monitor.service fio-health.timer fio-health.service
                  fio-wg.service fio-firewall.service)
@@ -457,7 +457,7 @@ uninstall() {
         if [[ -f "$SYSCTL_FILE" ]]; then
             rm -f "$SYSCTL_FILE"
             sysctl --system >/dev/null 2>&1 || true
-            ok "sysctl do Fio removido ($SYSCTL_FILE)"
+            ok "sysctl do desjanjador removido ($SYSCTL_FILE)"
         fi
         ok "configuração e métricas apagadas"
     else
@@ -484,7 +484,7 @@ main() {
     check_distro
     require_systemd
 
-    log "Fio — provisionamento do servidor"
+    log "desjanjador — provisionamento do servidor"
     log "  diretório   : $FIO_DIR"
     log "  interface   : $IFACE"
     log "  rede        : $NETWORK"

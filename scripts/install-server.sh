@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Fio — wrapper: provisionamento do servidor
+# desjanjador — wrapper: provisionamento do servidor
 # =============================================================================
 # Atalho para `server/provisioning/install-server.sh`, para quem prefere rodar
 # tudo a partir do diretório `scripts/`. Todos os argumentos são repassados.
 #
 #   sudo ./scripts/install-server.sh --endpoint 203.0.113.10:51820
 #   sudo ./scripts/install-server.sh --uninstall
-#   sudo ./scripts/install-server.sh --binary ./dist/fio-server
+#   sudo ./scripts/install-server.sh --binary ./dist/desjanjador-server
 #
 # Veja `./scripts/install-server.sh --help` para a lista completa.
 # =============================================================================

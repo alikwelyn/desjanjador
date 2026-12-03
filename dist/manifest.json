@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "product": "fio",
-  "version": "0.1.0",
-  "min_supported": "0.1.0",
+  "product": "desjanjador",
+  "version": "0.2.0",
+  "min_supported": "0.2.0",
   "channel": "stable",
-  "released_at": "2026-12-03T01:01:41Z",
-  "notes": "Fio 0.1.0 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
-  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.1.0",
+  "released_at": "2026-12-03T01:55:24Z",
+  "notes": "desjanjador 0.2.0 — build publicada automaticamente pelo pipeline. Utilitário de rede para conexões autorizadas no servidor do próprio dono do projeto; não garante disponibilidade de funcionalidades restritas de terceiros.",
+  "release_url": "https://github.com/alikwelyn/desjanjador/releases/tag/v0.2.0",
   "mandatory": false,
   "assets": [
     {
-      "name": "Fio-Setup-x64.exe",
-      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/Fio-Setup-x64.exe",
-      "sha256": "4c6fba264f77fdcbcb4d171b7013e9a6c04aa95fe2bf9653a81af4129ef3ce32",
-      "size": 3233039,
+      "name": "Desjanjador-Setup-x64.exe",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.0/Desjanjador-Setup-x64.exe",
+      "sha256": "5b2569b04e6d52928e58af299617262707098028788ddf56351d8adcc16e0d74",
+      "size": 3297868,
       "kind": "installer"
     },
     {
-      "name": "fio-0.1.0-x64.zip",
-      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.1.0/fio-0.1.0-x64.zip",
-      "sha256": "33f5c73d1c77f40062e25167367c4ef8c1a9744e319e36a1aa5a67c1e465238c",
-      "size": 3263606,
+      "name": "desjanjador-0.2.0-x64.zip",
+      "url": "https://github.com/alikwelyn/desjanjador/releases/download/v0.2.0/desjanjador-0.2.0-x64.zip",
+      "sha256": "4203e24db109bffcb09089e27df602a43afc93e0fad7c293109917a4eb156543",
+      "size": 3661932,
       "kind": "portable"
     }
   ]

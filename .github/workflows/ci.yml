@@ -48,15 +48,15 @@ jobs:
           targets: x86_64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked -- --nocapture
-      - name: Construir binários (o selftest executa o FioService.exe)
+      - name: Construir binários (o selftest executa o desjanjador-service.exe)
         run: cargo build --workspace --locked
       - name: Selftest do serviço (motor mock, sem admin)
         shell: pwsh
         run: |
-          $env:FIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "fio-selftest"
-          New-Item -ItemType Directory -Force -Path $env:FIO_DATA_DIR | Out-Null
-          $exe = "target\debug\FioService.exe"
-          if (-not (Test-Path $exe)) { throw "FioService.exe não foi construído" }
+          $env:DESJANJADOR_DATA_DIR = Join-Path $env:RUNNER_TEMP "desjanjador-selftest"
+          New-Item -ItemType Directory -Force -Path $env:DESJANJADOR_DATA_DIR | Out-Null
+          $exe = "target\debug\desjanjador-service.exe"
+          if (-not (Test-Path $exe)) { throw "desjanjador-service.exe não foi construído" }
           & $exe --selftest --engine mock --dry-run
           if ($LASTEXITCODE -ne 0) { throw "selftest falhou ($LASTEXITCODE)" }
 
@@ -80,9 +80,9 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: fio-binaries
+          name: desjanjador-binaries
           path: |
-            target/release/Fio.exe
-            target/release/FioService.exe
-            target/release/fio-server.exe
+            target/release/desjanjador.exe
+            target/release/desjanjador-service.exe
+            target/release/desjanjador-server.exe
           if-no-files-found: error

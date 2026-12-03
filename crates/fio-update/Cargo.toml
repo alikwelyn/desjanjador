@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — manifesto de versão, download verificado e bloqueio de uso até atualizar"
+description = "desjanjador — manifesto de versão, download verificado e bloqueio de uso até atualizar"
 
 [dependencies]
 fio-core = { workspace = true }

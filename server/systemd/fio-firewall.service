@@ -1,22 +1,22 @@
 [Unit]
 # =============================================================================
-# Fio — aplica o firewall (nftables) do servidor no boot e sob demanda
+# desjanjador — aplica o firewall (nftables) do servidor no boot e sob demanda
 # =============================================================================
 # Instalado por `server/provisioning/install-server.sh` em
 # /etc/systemd/system/fio-firewall.service
 #
-# O ruleset é gerado por `fio-server render` a partir do template
+# O ruleset é gerado por `desjanjador-server render` a partir do template
 # server/firewall/nftables.conf.tpl e mora em /etc/fio/nftables.conf.
 #
 # Esta unit só mexe na tabela `inet fio` (o ruleset NÃO faz `flush ruleset`),
 # então regras de Docker/fail2ban/etc. continuam intactas.
 #
 # Recarregar depois de mudar peers:
-#   fio-server render --dir /etc/fio
+#   desjanjador-server render --dir /etc/fio
 #   systemctl restart fio-firewall.service
 # =============================================================================
 
-Description=Fio firewall (nftables, tabela inet fio)
+Description=desjanjador firewall (nftables, tabela inet fio)
 Documentation=https://github.com/alikwelyn/desjanjador
 # O nftables precisa do módulo do kernel; se o arquivo não existe, nada a fazer.
 ConditionPathExists=/etc/fio/nftables.conf

@@ -1,10 +1,10 @@
-//! Caminhos de dados do Fio.
+//! Caminhos de dados do desjanjador.
 //!
-//! * Configuração/serviço/segredos: `%ProgramData%\Fio` (somente
+//! * Configuração/serviço/segredos: `%ProgramData%\desjanjador` (somente
 //!   Administradores e SYSTEM escrevem).
-//! * Dados do usuário (cache de atualização, logs da UI): `%LOCALAPPDATA%\Fio`.
+//! * Dados do usuário (cache de atualização, logs da UI): `%LOCALAPPDATA%\desjanjador`.
 //!
-//! Em testes e CI, definir `FIO_DATA_DIR` move tudo para uma raiz isolada —
+//! Em testes e CI, definir `DESJANJADOR_DATA_DIR` move tudo para uma raiz isolada —
 //! nenhum teste toca a instalação real.
 
 use std::path::{Path, PathBuf};
@@ -83,7 +83,7 @@ pub fn install_dir() -> PathBuf {
 }
 
 fn test_root() -> Option<PathBuf> {
-    std::env::var_os("FIO_DATA_DIR").map(PathBuf::from)
+    std::env::var_os("DESJANJADOR_DATA_DIR").map(PathBuf::from)
 }
 
 /// Cria o diretório se ainda não existir.
@@ -108,10 +108,10 @@ mod tests {
     #[test]
     fn caminhos_ficam_sob_a_raiz() {
         let root = std::env::temp_dir().join("fio-paths-test");
-        std::env::set_var("FIO_DATA_DIR", &root);
+        std::env::set_var("DESJANJADOR_DATA_DIR", &root);
         assert!(config_path().starts_with(&root));
         assert!(audit_path().starts_with(&root));
         assert!(update_dir().starts_with(&root));
-        std::env::remove_var("FIO_DATA_DIR");
+        std::env::remove_var("DESJANJADOR_DATA_DIR");
     }
 }

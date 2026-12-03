@@ -1,11 +1,11 @@
 [Unit]
 # =============================================================================
-# Fio — diagnóstico periódico (grava o resultado no journal)
+# desjanjador — diagnóstico periódico (grava o resultado no journal)
 # =============================================================================
 # Instalado por `server/provisioning/install-server.sh` em
 # /etc/systemd/system/fio-health.service
 #
-# Roda `fio-server health --json` a cada 5 minutos (ver fio-health.timer).
+# Roda `desjanjador-server health --json` a cada 5 minutos (ver fio-health.timer).
 # A saída vai para o journal, então fica assim:
 #   journalctl -u fio-health.service -n 50 --no-pager
 #   journalctl -u fio-health.service --since "1 hour ago" | grep '"ok"'
@@ -15,14 +15,14 @@
 # aparece no `systemctl status`.
 # =============================================================================
 
-Description=Fio health check (diagnóstico do túnel)
+Description=desjanjador health check (diagnóstico do túnel)
 Documentation=https://github.com/alikwelyn/desjanjador
 After=fio-wg.service
 
 [Service]
 Type=oneshot
 # `--json` mantém a saída estável para parsing; `--dir` aponta para a config.
-ExecStart=/usr/local/bin/fio-server health --dir /etc/fio --json
+ExecStart=/usr/local/bin/desjanjador-server health --dir /etc/fio --json
 # Ferramentas que o health consulta (systemctl, nft, ip, df, journalctl) são
 # best-effort: se faltar alguma, o relatório registra "indisponível".
 Nice=10

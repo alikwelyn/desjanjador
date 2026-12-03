@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — cliente HTTP mínimo sobre WinHTTP (Schannel), sem TLS próprio nem dependências externas"
+description = "desjanjador — cliente HTTP mínimo sobre WinHTTP (Schannel), sem TLS próprio nem dependências externas"
 
 [dependencies]
 fio-core = { workspace = true }

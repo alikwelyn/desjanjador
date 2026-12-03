@@ -1,4 +1,4 @@
-//! Cliente do Named Pipe do serviço (`\\.\pipe\fio-service-v1`).
+//! Cliente do Named Pipe do serviço (`\\.\pipe\desjanjador-service-v1`).
 //!
 //! Protocolo: um objeto JSON por linha, com `id` de correlação — ver
 //! [`fio_core::ipc`]. A regra de ouro aqui é **nunca bloquear a interface**:
@@ -36,14 +36,14 @@ fn wide_null(text: &str) -> Vec<u16> {
 /// Mensagem amigável (pt-BR) para um código de erro do Win32.
 pub fn friendly_message(code: u32) -> &'static str {
     match code {
-        ERROR_FILE_NOT_FOUND => "Serviço do Fio não está rodando",
+        ERROR_FILE_NOT_FOUND => "Serviço do desjanjador não está rodando",
         ERROR_ACCESS_DENIED => "Sem permissão para falar com o serviço",
-        ERROR_PIPE_BUSY => "O serviço do Fio está ocupado; tente novamente",
+        ERROR_PIPE_BUSY => "O serviço do desjanjador está ocupado; tente novamente",
         ERROR_BROKEN_PIPE | ERROR_PIPE_NOT_CONNECTED | ERROR_NO_DATA => {
             "A conexão com o serviço caiu"
         }
-        ERROR_SEM_TIMEOUT => "O serviço do Fio não respondeu a tempo",
-        _ => "Falha ao falar com o serviço do Fio",
+        ERROR_SEM_TIMEOUT => "O serviço do desjanjador não respondeu a tempo",
+        _ => "Falha ao falar com o serviço do desjanjador",
     }
 }
 
@@ -254,7 +254,7 @@ where
     let connected_worker = Arc::clone(&connected);
 
     let spawned = std::thread::Builder::new()
-        .name("fio-ipc".into())
+        .name("desjanjador-ipc".into())
         .spawn(move || worker_loop(rx, sink, pending_worker, connected_worker, debug));
 
     if spawned.is_err() {
@@ -358,7 +358,7 @@ mod tests {
     fn erros_viram_texto_amigavel() {
         assert_eq!(
             friendly_message(ERROR_FILE_NOT_FOUND),
-            "Serviço do Fio não está rodando"
+            "Serviço do desjanjador não está rodando"
         );
         assert_eq!(
             friendly_message(ERROR_ACCESS_DENIED),
@@ -398,7 +398,11 @@ mod tests {
 
     #[test]
     fn nomes_wide_terminam_em_nul() {
-        let wide = wide_null("fio");
-        assert_eq!(wide, vec![b'f' as u16, b'i' as u16, b'o' as u16, 0]);
+        let wide = wide_null("desjanjador");
+        let esperado: Vec<u16> = "desjanjador"
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        assert_eq!(wide, esperado);
     }
 }

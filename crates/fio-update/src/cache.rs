@@ -14,7 +14,7 @@ use crate::checker::UpdateDecision;
 
 const CACHE_SCHEMA: u32 = 1;
 
-/// Cache persistido em `%LOCALAPPDATA%\Fio\update-cache.json`.
+/// Cache persistido em `%LOCALAPPDATA%\desjanjador\update-cache.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UpdateCache {
     pub schema: u32,

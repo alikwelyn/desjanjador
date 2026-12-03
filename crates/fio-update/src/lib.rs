@@ -1,6 +1,6 @@
 //! # fio-update
 //!
-//! Atualização obrigatória do Fio.
+//! Atualização obrigatória do desjanjador.
 //!
 //! O fluxo decidido com o dono do projeto:
 //! 1. O app/serviço consulta um **manifesto JSON** publicado no repositório
@@ -28,7 +28,7 @@ pub use manifest::{Asset, AssetKind, Manifest};
 pub const SILENT_INSTALL_ARGS: &str = "/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL";
 
 /// Nome esperado do instalador publicado no release.
-pub const INSTALLER_PREFIX: &str = "Fio-Setup";
+pub const INSTALLER_PREFIX: &str = "Desjanjador-Setup";
 
 #[cfg(test)]
 mod tests {
@@ -36,6 +36,6 @@ mod tests {
 
     #[test]
     fn prefixo_do_instalador() {
-        assert!(format!("{INSTALLER_PREFIX}-x64.exe").starts_with("Fio-Setup"));
+        assert!(format!("{INSTALLER_PREFIX}-x64.exe").starts_with("Desjanjador-Setup"));
     }
 }

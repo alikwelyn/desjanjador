@@ -32,7 +32,7 @@ use fio_core::{FioError, FioResult};
 
 /// Nome do executável esperado no diretório de instalação.
 #[allow(dead_code)]
-pub const SERVICE_EXE: &str = "FioService.exe";
+pub const SERVICE_EXE: &str = "desjanjador-service.exe";
 
 /// Dependências declaradas no SCM.
 pub const SERVICE_DEPENDENCIES: &[&str] = &["Tcpip", "Nsi"];
@@ -393,7 +393,7 @@ mod imp {
     }
 
     /// Estado global do dispatcher (SCM exige funções `extern "system"`).
-    /// Runner executado pelo ServiceMain (o SCM exige xtern "system").
+    /// Runner executado pelo ServiceMain (o SCM exige `extern "system"`).
     type ServiceRunner = Box<dyn FnOnce(Arc<AtomicBool>) -> i32 + Send>;
     static RUNNER: std::sync::Mutex<Option<ServiceRunner>> = std::sync::Mutex::new(None);
     static STOP_FOR_RUNNER: std::sync::OnceLock<Arc<AtomicBool>> = std::sync::OnceLock::new();
@@ -413,7 +413,10 @@ mod imp {
         let reporter = StatusReporter::starting(handle as usize);
         reporter.send(ServiceState::StartPending, 2, 0);
         if let Some(options) = SERVICE_OPTIONS.get() {
-            tracing::info!(dry_run = options.dry_run, "FioService iniciando pelo SCM");
+            tracing::info!(
+                dry_run = options.dry_run,
+                "DesjanjadorService iniciando pelo SCM"
+            );
         }
 
         let stop_flag = STOP_FOR_RUNNER
@@ -472,7 +475,7 @@ mod tests {
     #[test]
     fn dependencias_do_servico() {
         assert_eq!(SERVICE_DEPENDENCIES, &["Tcpip", "Nsi"]);
-        assert_eq!(SERVICE_EXE, "FioService.exe");
+        assert_eq!(SERVICE_EXE, "desjanjador-service.exe");
     }
 
     #[test]

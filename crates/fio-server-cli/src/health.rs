@@ -1,4 +1,4 @@
-//! `fio-server health` — diagnóstico do servidor, tolerante a falha.
+//! `desjanjador-server health` — diagnóstico do servidor, tolerante a falha.
 //!
 //! Regra de ouro: **nada aqui pode quebrar**. Cada verificação é best-effort:
 //! se o comando externo não existe, se não temos permissão, se o arquivo do
@@ -39,7 +39,7 @@ pub const HEALTH_SCHEMA: u32 = 1;
 pub struct HealthReport {
     /// Versão do formato do relatório.
     pub schema: u32,
-    /// Versão do `fio-server`.
+    /// Versão do `desjanjador-server`.
     pub version: String,
     /// Alvo de compilação.
     pub target: &'static str,
@@ -132,7 +132,7 @@ pub struct HealthNetwork {
     pub ip_forward: Option<bool>,
     /// Rota default.
     pub default_route: Option<String>,
-    /// Se há masquerade/SNAT na tabela do Fio.
+    /// Se há masquerade/SNAT na tabela do desjanjador.
     pub masquerade: Option<bool>,
     /// Motivo de indisponibilidade.
     pub error: Option<String>,
@@ -204,9 +204,9 @@ impl HealthReport {
     /// Texto para o terminal (pt-BR).
     pub fn to_text(&self) -> String {
         let mut out = String::new();
-        out.push_str("Fio — diagnóstico do servidor\n");
+        out.push_str("desjanjador — diagnóstico do servidor\n");
         out.push_str(&format!(
-            "  gerado em {} (fio-server {}, {})\n",
+            "  gerado em {} (desjanjador-server {}, {})\n",
             self.generated_at, self.version, self.target
         ));
         out.push_str(&format!("  diretório : {}\n", self.config.dir));
@@ -719,8 +719,11 @@ fn probe_network(
         ));
     }
 
-    info.masquerade = exec::run("nft", &["list", "chain", "inet", "fio", "postrouting"])
-        .map(|text| text.contains("masquerade") || text.contains("snat"));
+    info.masquerade = exec::run(
+        "nft",
+        &["list", "chain", "inet", "desjanjador", "postrouting"],
+    )
+    .map(|text| text.contains("masquerade") || text.contains("snat"));
     match info.masquerade {
         Some(true) => checks.push(HealthCheck::ok(
             "masquerade",

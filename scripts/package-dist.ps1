@@ -14,7 +14,7 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 $stage = Join-Path 'dist' "stage"
-$name = "Fio-$Version"
+$name = "desjanjador-$Version"
 $dest = Join-Path $stage $name
 
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dest 'licenses') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dest 'docs') | Out-Null
 
-$required = @('Fio.exe', 'FioService.exe', 'fio-server.exe')
+$required = @('desjanjador.exe', 'desjanjador-service.exe', 'desjanjador-server.exe')
 foreach ($exe in $required) {
     $src = Join-Path (Join-Path $TargetDir $Profile) $exe
     if (-not (Test-Path $src)) { throw "binário ausente: $src (rode cargo build --release)" }
@@ -57,7 +57,7 @@ $inventory = Get-ChildItem -Recurse -File $dest | ForEach-Object {
 }
 $inventory | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $dest 'SHA256SUMS.json') -Encoding UTF8
 
-$zip = Join-Path 'dist' "fio-$Version-x64.zip"
+$zip = Join-Path 'dist' "desjanjador-$Version-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path $dest -DestinationPath $zip -CompressionLevel Optimal
 $sizeMb = [math]::Round((Get-Item $zip).Length / 1MB, 2)

@@ -7,7 +7,7 @@
 //!   ([`process_user_sid`], [`process_token_groups`]);
 //! * gerar o SDDL do named pipe ([`pipe_security_descriptor`]) e aplicá-lo em
 //!   arquivos/diretórios ([`harden_file`], [`harden_dir`]);
-//! * persistir o SID do dono em `%ProgramData%\Fio\owner.sid`
+//! * persistir o SID do dono em `%ProgramData%\desjanjador\owner.sid`
 //!   ([`record_owner_sid`], [`read_owner_sid`]) — é esse SID que o serviço
 //!   compara na autorização do IPC.
 //!
@@ -67,13 +67,13 @@ pub fn pipe_security_descriptor() -> String {
 
 /// Endurecimento automático de DACL está ligado?
 ///
-/// Testes, CI e o `--selftest` do serviço isolam os dados com `FIO_DATA_DIR`.
+/// Testes, CI e o `--selftest` do serviço isolam os dados com `DESJANJADOR_DATA_DIR`.
 /// Nesses casos não endurecemos a DACL automaticamente: um processo não
 /// elevado perderia acesso ao próprio arquivo (é justamente o efeito
 /// desejado em produção, onde quem grava é o `SYSTEM`). O endurecimento
 /// explícito (`harden_file`/`harden_dir`) continua sempre disponível.
 pub fn auto_hardening_enabled() -> bool {
-    std::env::var_os("FIO_DATA_DIR").is_none()
+    std::env::var_os("DESJANJADOR_DATA_DIR").is_none()
 }
 
 /// Caminho do arquivo que guarda o SID do dono da instalação.
@@ -111,7 +111,7 @@ pub fn record_owner_sid(sid: &str) -> FioResult<()> {
             tracing::warn!(erro = %fio_core::sanitize::clean(&err.to_string()), "não foi possível endurecer owner.sid");
         }
     } else {
-        tracing::debug!("endurecimento de DACL desativado (FIO_DATA_DIR definido)");
+        tracing::debug!("endurecimento de DACL desativado (DESJANJADOR_DATA_DIR definido)");
     }
     Ok(())
 }
@@ -161,7 +161,7 @@ pub fn is_plausible_sid(sid: &str) -> bool {
     !rest.is_empty() && sid.len() <= 184 && rest.chars().all(|c| c.is_ascii_digit() || c == '-')
 }
 
-/// Caminho UNC (`\\servidor\share`)? Nada do Fio pode viver em rede.
+/// Caminho UNC (`\\servidor\share`)? Nada do desjanjador pode viver em rede.
 pub fn is_network_path(path: impl AsRef<std::path::Path>) -> bool {
     let text = path.as_ref().to_string_lossy();
     text.starts_with(r"\\") && !text.starts_with(r"\\?\")
@@ -172,7 +172,7 @@ pub fn require_local_path(path: impl AsRef<std::path::Path>) -> FioResult<std::p
     let path = path.as_ref();
     if is_network_path(path) {
         return Err(FioError::Config(
-            "o Fio não aceita caminhos de rede (UNC)".into(),
+            "o desjanjador não aceita caminhos de rede (UNC)".into(),
         ));
     }
     Ok(path.to_path_buf())
@@ -769,10 +769,10 @@ mod tests {
     #[test]
     fn rede_e_rejeitada() {
         assert!(is_network_path(r"\\servidor\share\fio"));
-        assert!(!is_network_path(r"\\?\C:\Fio"));
-        assert!(!is_network_path(r"C:\ProgramData\Fio"));
+        assert!(!is_network_path(r"\\?\C:\desjanjador"));
+        assert!(!is_network_path(r"C:\ProgramData\desjanjador"));
         assert!(require_local_path(r"\\servidor\share").is_err());
-        assert!(require_local_path(r"C:\Fio\a.txt").is_ok());
+        assert!(require_local_path(r"C:\desjanjador\a.txt").is_ok());
     }
 
     #[cfg(windows)]
@@ -819,7 +819,7 @@ mod tests {
         std::fs::create_dir_all(&root).expect("criar dir");
         // `set_var` é inseguro no Rust 2024; aqui usamos 2021 e o teste roda
         // isolado do resto do crate por causa do diretório próprio.
-        std::env::set_var("FIO_DATA_DIR", &root);
+        std::env::set_var("DESJANJADOR_DATA_DIR", &root);
 
         assert!(read_owner_sid()
             .expect("ler owner.sid inexistente")
@@ -832,7 +832,7 @@ mod tests {
         );
         assert!(record_owner_sid("lixo").is_err());
 
-        std::env::remove_var("FIO_DATA_DIR");
+        std::env::remove_var("DESJANJADOR_DATA_DIR");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

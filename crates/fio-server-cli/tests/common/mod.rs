@@ -16,7 +16,7 @@ pub struct TempDir {
 }
 
 impl TempDir {
-    /// Cria `%TEMP%/fio-server-test-<tag>-<pid>-<seq>` (ou `/tmp/...`).
+    /// Cria `%TEMP%/desjanjador-server-test-<tag>-<pid>-<seq>` (ou `/tmp/...`).
     pub fn new(tag: &str) -> Self {
         static COUNTER: AtomicU64 = AtomicU64::new(0);
         let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -26,7 +26,7 @@ impl TempDir {
             .unwrap_or(0);
         let mut path = std::env::temp_dir();
         path.push(format!(
-            "fio-server-test-{tag}-{}-{seq}-{nanos}",
+            "desjanjador-server-test-{tag}-{}-{seq}-{nanos}",
             std::process::id()
         ));
         std::fs::create_dir_all(&path).expect("criar diretório temporário de teste");

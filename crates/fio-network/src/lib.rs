@@ -1,6 +1,6 @@
 //! # fio-network
 //!
-//! Motor de rede + política de rotas + rollback + diagnóstico do Fio.
+//! Motor de rede + política de rotas + rollback + diagnóstico do desjanjador.
 //!
 //! ## Arquitetura (por que existe)
 //!
@@ -250,7 +250,7 @@ impl NetworkManager {
         let os: Arc<dyn RouteOs> = Arc::new(FakeRouteOs::new());
         Self::new(
             Box::new(MockEngine::new()),
-            Box::new(NoopPolicy::new("Fio")),
+            Box::new(NoopPolicy::new("desjanjador")),
             os,
             RouteSnapshot::default_path(),
         )
@@ -574,7 +574,7 @@ mod tests {
 
     fn os() -> Arc<FakeRouteOs> {
         let fake = FakeRouteOs::new();
-        fake.add_interface("Fio", 700);
+        fake.add_interface("desjanjador", 700);
         fake.add_interface("Ethernet", 12);
         fake.seed_route(OsRoute::new("0.0.0.0/0", 12).with_metric(256));
         Arc::new(fake)
@@ -582,7 +582,7 @@ mod tests {
 
     fn spec() -> EngineSpec {
         EngineSpec {
-            adapter_name: "Fio".into(),
+            adapter_name: "desjanjador".into(),
             private_key: vec![3u8; 32],
             address: "10.66.0.2/32".into(),
             dns: None,
@@ -597,10 +597,10 @@ mod tests {
     }
 
     fn request() -> PolicyRequest {
-        PolicyRequest::new("Fio").with_rules(vec![PolicyRule::destination(
+        PolicyRequest::new("desjanjador").with_rules(vec![PolicyRule::destination(
             "203.0.113.0/24",
             PolicyAction::Relay {
-                adapter: "Fio".into(),
+                adapter: "desjanjador".into(),
             },
         )])
     }
@@ -614,7 +614,7 @@ mod tests {
         let manager = NetworkManager::with_destination_routes(
             Box::new(MockEngine::new()),
             os.clone(),
-            "Fio",
+            "desjanjador",
             path.clone(),
         );
         (manager, os, dir)
@@ -701,11 +701,11 @@ mod tests {
     #[test]
     fn app_rule_falha_antes_de_tocar_na_rede() {
         let (mut manager, os, dir) = manager("app");
-        let mut req = PolicyRequest::new("Fio");
+        let mut req = PolicyRequest::new("desjanjador");
         req.rules = vec![PolicyRule::app(
             "Discord.exe",
             PolicyAction::Relay {
-                adapter: "Fio".into(),
+                adapter: "desjanjador".into(),
             },
         )];
         let err = manager.connect(&spec(), &req).unwrap_err();
@@ -729,7 +729,7 @@ mod tests {
         let (mut manager, os, dir) = manager("recover-crash");
         // Simula execução anterior que aplicou rota e morreu: snapshot em disco
         // + rota residual na tabela.
-        let snapshot = RouteSnapshot::capture(os.as_ref(), "Fio").expect("capture");
+        let snapshot = RouteSnapshot::capture(os.as_ref(), "desjanjador").expect("capture");
         snapshot.persist(&manager.snapshot_path).expect("persist");
         os.add_route(&OsRoute::new("203.0.113.0/24", 700))
             .expect("rota residual");

@@ -1,4 +1,4 @@
-//! Erros tipados do Fio.
+//! Erros tipados do desjanjador.
 //!
 //! Nenhuma variante carrega segredos: mensagens passam por [`crate::sanitize`]
 //! antes de irem para log, IPC ou relatório.
@@ -8,7 +8,7 @@ use crate::state::ConnectionState;
 /// Resultado padrão do projeto.
 pub type FioResult<T> = std::result::Result<T, FioError>;
 
-/// Erros do Fio.
+/// Erros do desjanjador.
 #[derive(Debug, thiserror::Error)]
 pub enum FioError {
     #[error("configuração inválida: {0}")]

@@ -1,11 +1,11 @@
-# Fio — guia de instalação e operação
+# desjanjador — guia de instalação e operação
 
-> **O que é o Fio.** Um utilitário de rede seletivo para Windows 10/11 x64 que
+> **O que é o desjanjador.** Um utilitário de rede seletivo para Windows 10/11 x64 que
 > leva o tráfego de aplicativos escolhidos (o caso clássico: Discord) até um
 > **servidor Linux do próprio dono**, por WireGuard. Sem VPN comercial, sem
 > login em serviço de terceiro, sem telemetria.
 
-> **Escopo legal e ético.** O Fio é um utilitário de rede para conexões
+> **Escopo legal e ético.** O desjanjador é um utilitário de rede para conexões
 > **autorizadas** no servidor do próprio dono. Ele não garante a reativação de
 > funcionalidades restritas de terceiros, não contorna termos de serviço e **não
 > deve ser usado para burlar suspensões ou bloqueios de plataformas**. Você é
@@ -37,7 +37,7 @@
 | Rede | saída UDP para o endpoint (normalmente 51820) | redes corporativas que bloqueiam UDP impedem o túnel |
 | Outros | Microsoft Defender/SmartScreen **ligados** | o app é assinado pelo pipeline; nunca desative proteções |
 
-O instalador `Fio-Setup-x64.exe` é autocontido: app, serviço, `wireguard.dll`
+O instalador `Desjanjador-Setup-x64.exe` é autocontido: app, serviço, `wireguard.dll`
 oficial e licenças. Não instala driver de terceiro sem avisar.
 
 ### 1.2 Servidor (bare metal Linux)
@@ -45,14 +45,14 @@ oficial e licenças. Não instala driver de terceiro sem avisar.
 | item | mínimo | observação |
 |---|---|---|
 | Distro | Debian 12+ ou Ubuntu 22.04/24.04 | qualquer derivada com `apt`, `systemd` e `nftables >= 0.9.8` |
-| Arquitetura | x86_64 ou aarch64 | `fio-server` é Rust puro |
+| Arquitetura | x86_64 ou aarch64 | `desjanjador-server` é Rust puro |
 | Rede | **IP público fixo** (ou port-forward UDP no roteador) | CGNAT de operadora móvel não funciona |
 | Acesso | SSH com root/sudo | precisa de root para firewall, sysctl e serviço |
 | Kernel | com módulo `wireguard` (5.6+) | Debian 12 e Ubuntu 22.04 já têm |
 | Portas | 1 UDP livre para o WireGuard (padrão 51820) + SSH | o firewall de exemplo abre só isso |
 | Espaço | ~40 MB + logs | não precisa de banco de dados |
 
-> **Uma VPS barata serve.** O gargalo real do Fio é a **rota física** entre você
+> **Uma VPS barata serve.** O gargalo real do desjanjador é a **rota física** entre você
 > e o servidor, não a CPU. 1 vCPU / 1 GB é suficiente para uso pessoal.
 
 ---
@@ -71,7 +71,7 @@ cd desjanjador
 
 # opção B — copiar só o necessário (script + units + binário já compilado)
 scp -r server scripts root@203.0.113.10:/opt/fio-src/
-scp target/release/fio-server root@203.0.113.10:/tmp/fio-server
+scp target/release/desjanjador-server root@203.0.113.10:/tmp/desjanjador-server
 ```
 
 ### 2.2 Rodar o instalador
@@ -90,13 +90,13 @@ O script é **idempotente**: pode rodar de novo para atualizar/reparar. Ele:
 2. instala `wireguard wireguard-tools nftables curl jq`;
 3. grava `/etc/sysctl.d/99-fio.conf` com `net.ipv4.ip_forward = 1` e
    `net.ipv6.conf.all.forwarding = 1`, aplicando com `sysctl --system`;
-4. instala o `fio-server` em `/usr/local/bin` (use `--binary <arquivo>` para
+4. instala o `desjanjador-server` em `/usr/local/bin` (use `--binary <arquivo>` para
    instalar um binário já compilado, ou tenha `cargo` no servidor para compilar);
 5. cria `/etc/fio` (0700) com:
    - `server.toml` — configuração (sem segredos),
    - `server.key` — chave privada do servidor (**0600**),
    - `peers.json` — cadastro de amigos (0600);
-6. valida com `fio-server check` e **aborta** se houver problema;
+6. valida com `desjanjador-server check` e **aborta** se houver problema;
 7. renderiza `wg0.conf`, `nftables.conf`, `peers.nft` e copia o `wg0.conf`
    para `/etc/wireguard/wg0.conf` com permissão 0600;
 8. aplica o firewall (`nft -f /etc/fio/nftables.conf`);
@@ -117,7 +117,7 @@ sudo ./scripts/install-server.sh \
      --port 51820 \
      --ssh-port 22 \
      --wan auto \
-     --binary /tmp/fio-server
+     --binary /tmp/desjanjador-server
 ```
 
 > ⚠️ **O firewall aplicado tem `policy drop` na entrada.** Só ficam abertas:
@@ -129,8 +129,8 @@ sudo ./scripts/install-server.sh \
 ### 2.3 Conferir a instalação
 
 ```bash
-sudo fio-server check  --dir /etc/fio
-sudo fio-server health --dir /etc/fio
+sudo desjanjador-server check  --dir /etc/fio
+sudo desjanjador-server health --dir /etc/fio
 
 systemctl status fio-wg fio-firewall --no-pager
 sudo wg show wg0 latest-handshakes
@@ -144,8 +144,8 @@ porta UDP em escuta, `ip_forward` = 1 e NAT presente.
 
 ```bash
 sudo nano /etc/fio/server.toml      # ajuste [server].endpoint = "host:porta"
-sudo fio-server check  --dir /etc/fio
-sudo fio-server render --dir /etc/fio
+sudo desjanjador-server check  --dir /etc/fio
+sudo desjanjador-server render --dir /etc/fio
 sudo ./scripts/render-server-config.sh      # aplica no servidor
 ```
 
@@ -158,7 +158,7 @@ sudo ./scripts/render-server-config.sh      # aplica no servidor
 
 ```bash
 # 1) cria o peer: nome único, IP automático (10.66.0.2, .3, ...), chaves novas
-sudo fio-server peer add --dir /etc/fio \
+sudo desjanjador-server peer add --dir /etc/fio \
      --name "Fulano-PC" \
      --note "notebook do Fulano" \
      --out /tmp/Fulano-PC.conf
@@ -211,19 +211,19 @@ shred -u /tmp/Fulano-PC.conf
 
 ```bash
 # IP fixo para um peer (ex.: para regra no roteador ou para identificação)
-sudo fio-server peer add --dir /etc/fio --name "Sala-PC" --address 10.66.0.42
+sudo desjanjador-server peer add --dir /etc/fio --name "Sala-PC" --address 10.66.0.42
 
 # AllowedIPs parcial (split tunnel de verdade: só a rede do amigo pelo túnel)
-sudo fio-server peer add --dir /etc/fio --name "Casa" --allowed-ips 10.66.0.0/24
+sudo desjanjador-server peer add --dir /etc/fio --name "Casa" --allowed-ips 10.66.0.0/24
 
 # gerar o arquivo num diretório (usa <nome>.conf)
-sudo fio-server peer add --dir /etc/fio --name "Mae-Celular" --out /root/perfis/
+sudo desjanjador-server peer add --dir /etc/fio --name "Mae-Celular" --out /root/perfis/
 
 # listar / reimprimir / revogar
-sudo fio-server peer list   --dir /etc/fio
-sudo fio-server peer list   --dir /etc/fio --all --json
-sudo fio-server peer export --dir /etc/fio --name "Fulano-PC" --out /tmp/reenvio.conf
-sudo fio-server peer revoke --dir /etc/fio --name "Fulano-PC"
+sudo desjanjador-server peer list   --dir /etc/fio
+sudo desjanjador-server peer list   --dir /etc/fio --all --json
+sudo desjanjador-server peer export --dir /etc/fio --name "Fulano-PC" --out /tmp/reenvio.conf
+sudo desjanjador-server peer revoke --dir /etc/fio --name "Fulano-PC"
 sudo ./scripts/render-server-config.sh
 ```
 
@@ -231,7 +231,7 @@ sudo ./scripts/render-server-config.sh
 
 - `server.toml` — público, 0644, **sem segredos**;
 - `server.key` — chave privada do **servidor**, 0600 (nunca sai do servidor;
-  o `fio-server` nunca a imprime);
+  o `desjanjador-server` nunca a imprime);
 - `peers.json` — cadastro com a chave privada **do cliente**, para permitir
   `peer export`, 0600. É um arquivo de segredo: backup só se você souber o que
   está fazendo.
@@ -241,7 +241,7 @@ sudo ./scripts/render-server-config.sh
 ## 4. Importar no app (Windows)
 
 1. Copie o `.conf` para a máquina Windows (canal privado!).
-2. Abra o **Fio** → **Importar perfil** → selecione `Fulano-PC.conf`.
+2. Abra o **desjanjador** → **Importar perfil** → selecione `Fulano-PC.conf`.
    O app valida o arquivo, guarda a chave privada no cofre DPAPI e descarta o
    arquivo temporário.
 3. Confira o perfil importado: endpoint, `10.66.0.2/32`, MTU 1420.
@@ -249,7 +249,7 @@ sudo ./scripts/render-server-config.sh
    O nome do executável é o que define o roteamento seletivo.
 5. O primeiro handshake pode levar 1–2 s; o ícone muda para "conectado".
 
-O perfil é *full tunnel* (`AllowedIPs = 0.0.0.0/0, ::/0`) de propósito: o Fio
+O perfil é *full tunnel* (`AllowedIPs = 0.0.0.0/0, ::/0`) de propósito: o desjanjador
 decide **por aplicativo** o que entra no túnel. Quem quiser split tunnel de rede
 (em vez de por app) pode gerar o perfil com `--allowed-ips` (seção 3.1).
 
@@ -278,10 +278,10 @@ ping -c 3 -M do -s 1372 10.66.0.1
 
 ### 5.1 RTT de 200–300 ms é a rota, não o app
 
-O Fio **não cria** um caminho melhor: ele usa a rota física entre o seu PC e o
+O desjanjador **não cria** um caminho melhor: ele usa a rota física entre o seu PC e o
 servidor do dono. Se o servidor está em outro país, **200–300 ms de RTT é o
 esperado** — é a distância e o número de saltos até lá. Nenhum software reduz a
-distância física; o que o Fio faz é *escolher* qual tráfego passa por ali.
+distância física; o que o desjanjador faz é *escolher* qual tráfego passa por ali.
 
 Como interpretar:
 
@@ -289,7 +289,7 @@ Como interpretar:
 |---|---|
 | `ping 10.66.0.1` ≈ `ping <IP público>` | o túnel **não** adiciona latência; é a rota |
 | `ping 10.66.0.1` muito maior | problema local: MTU, NAT, CPU saturada, firewall |
-| jitter/perda alto no `mtr` | salto intermediário ou provedor — não é o Fio |
+| jitter/perda alto no `mtr` | salto intermediário ou provedor — não é o desjanjador |
 | ping bom e banda baixa | limite de uplink da VPS ou da sua conexão |
 | primeira conexão lenta e depois ok | resolução de DNS/handshake inicial |
 
@@ -301,14 +301,14 @@ vem no perfil).
 
 ## 6. Atualização
 
-### 6.1 Servidor (fio-server + units + firewall)
+### 6.1 Servidor (desjanjador-server + units + firewall)
 
 ```bash
 # no servidor, dentro do repositório atualizado
 git pull
 sudo ./scripts/install-server.sh              # reusa /etc/fio, preserva as chaves
-sudo fio-server check  --dir /etc/fio
-sudo fio-server health --dir /etc/fio
+sudo desjanjador-server check  --dir /etc/fio
+sudo desjanjador-server health --dir /etc/fio
 ```
 
 O instalador **preserva** `server.toml`, `server.key` e `peers.json` se já
@@ -317,19 +317,19 @@ existirem (só regera com `--force`, o que invalida os perfis entregues).
 Atualizar o binário sem tocar no resto:
 
 ```bash
-sudo install -m 0755 target/release/fio-server /usr/local/bin/fio-server
-sudo fio-server check --dir /etc/fio         # o check avisa se a config é de versão mais nova
+sudo install -m 0755 target/release/desjanjador-server /usr/local/bin/desjanjador-server
+sudo desjanjador-server check --dir /etc/fio         # o check avisa se a config é de versão mais nova
 ```
 
 ### 6.2 Cliente (Windows)
 
 O próprio instalador detecta a instalação anterior, **para o serviço**, substitui
-`Fio.exe`/`FioService.exe`, reinstala o serviço e preserva perfis e chaves em
-`%ProgramData%\Fio` / `%LOCALAPPDATA%\Fio`. Não é preciso reimportar perfis.
+`desjanjador.exe`/`desjanjador-service.exe`, reinstala o serviço e preserva perfis e chaves em
+`%ProgramData%\desjanjador` / `%LOCALAPPDATA%\desjanjador`. Não é preciso reimportar perfis.
 
 ### 6.3 Rotação de chaves
 
-- **Chave do servidor comprometida**: `sudo fio-server init --dir /etc/fio
+- **Chave do servidor comprometida**: `sudo desjanjador-server init --dir /etc/fio
   --force --endpoint <host:porta>` (gera nova chave; recadastre os amigos e
   reentregue os perfis) — detalhes em `server/provisioning/README.md` §4.
 - **Chave de um amigo comprometida**: `peer revoke` daquele nome + `peer add`
@@ -341,13 +341,13 @@ O próprio instalador detecta a instalação anterior, **para o serviço**, subs
 
 ### 7.1 Cliente (Windows)
 
-Painel de Controle → Aplicativos → **Fio** → Desinstalar. O desinstalador:
+Painel de Controle → Aplicativos → **desjanjador** → Desinstalar. O desinstalador:
 
-1. fecha `Fio.exe` e `FioService.exe`;
-2. para e remove o serviço (`FioService.exe --uninstall-service`);
+1. fecha `desjanjador.exe` e `desjanjador-service.exe`;
+2. para e remove o serviço (`desjanjador-service.exe --uninstall-service`);
 3. remove a regra de firewall criada pelo app;
 4. **pergunta** (com `Não` como padrão) se deve apagar os dados —
-   `%ProgramData%\Fio` e `%LOCALAPPDATA%\Fio` (perfis, chaves, preferências).
+   `%ProgramData%\desjanjador` e `%LOCALAPPDATA%\desjanjador` (perfis, chaves, preferências).
 
 Se responder `Não`, os dados ficam e uma reinstalação futura volta com tudo.
 
@@ -377,14 +377,14 @@ Cause provável: instalação sem elevação, wireguard.dll ausente, serviço pr
 ```
 
 ```powershell
-Get-Service FioService | Format-List *
-sc.exe qc FioService
+Get-Service DesjanjadorService | Format-List *
+sc.exe qc DesjanjadorService
 Get-WinEvent -LogName System -MaxEvents 50 | Where-Object { $_.ProviderName -like '*Service*' }
 # reinstalar como admin
-.\Fio-Setup-x64.exe /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS
+.\Desjanjador-Setup-x64.exe /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS
 ```
 
-Confirme que `wireguard.dll` está em `C:\Program Files\Fio\` (o instalador avisa
+Confirme que `wireguard.dll` está em `C:\Program Files\desjanjador\` (o instalador avisa
 se ela faltou). O app **não** pede para desativar Defender/Secure Boot; se o
 SmartScreen bloquear o instalador, ele não está assinado (build local) — assine
 no pipeline ou execute apenas builds do repositório.
@@ -395,7 +395,7 @@ no pipeline ou execute apenas builds do repositório.
 journalctl -u fio-wg.service -n 50 --no-pager
 sudo wg-quick up wg0                     # na mão, mostra o erro cru
 ls -l /etc/wireguard/wg0.conf           # precisa 0600 e existir
-sudo fio-server check --dir /etc/fio
+sudo desjanjador-server check --dir /etc/fio
 ```
 
 Causas comuns: `wg0.conf` ausente (falta `render`), falta `wireguard-tools`,
@@ -407,7 +407,7 @@ porta UDP já em uso (`ss -lunp | grep 51820`), interface de mesmo nome já no a
 # no servidor
 sudo wg show wg0 latest-handshakes      # timestamp 0 = nunca
 sudo nft list table inet fio            # porta 51820/udp liberada?
-sudo fio-server peer list --dir /etc/fio --json | jq '.peers[] | {name, public_key}'
+sudo desjanjador-server peer list --dir /etc/fio --json | jq '.peers[] | {name, public_key}'
 ```
 
 Checklist:
@@ -435,7 +435,7 @@ Rode `sudo ./scripts/render-server-config.sh`.
 
 ### 8.5 Conecta, navega, mas o aplicativo continua sem funcionar
 
-O Fio entrega o túnel; o **roteamento é por aplicativo** no cliente e o serviço
+O desjanjador entrega o túnel; o **roteamento é por aplicativo** no cliente e o serviço
 de terceiro (ex.: voz do Discord) pode usar UDP em portas específicas. Verifique
 no app se o executável certo está selecionado, e teste com o WireGuard oficial
 usando o mesmo `.conf` para separar "túnel" de "regra do app".
@@ -452,7 +452,7 @@ Sintomas: app diz "conectado", mas `tracert` não passa pelo túnel. Causas: o a
 precisa reiniciar a sessão depois de importar/alterar o perfil; outro software
 (ex.: Hyper-V/WSL, outro cliente VPN) disputou a rota; a interface virtual não
 subiu (verifique `Get-NetAdapter` e o log do serviço em
-`%ProgramData%\Fio\logs`).
+`%ProgramData%\desjanjador\logs`).
 
 ### 8.8 Revogação "não pega"
 
@@ -475,7 +475,7 @@ Se ainda aparece no `nft`, você aplicou o ruleset antigo.
 | `IP ... duplicado entre peers ativos` | edite o `peers.json` ou revogue o duplicado |
 | `peer ... está fora da faixa alocável` | o IP não pertence à rede do túnel |
 | `server.key está com permissão 6xx` | `sudo chmod 600 /etc/fio/server.key` |
-| `schema N não suportado` | config de versão mais nova; atualize o `fio-server` |
+| `schema N não suportado` | config de versão mais nova; atualize o `desjanjador-server` |
 | `endpoint ... é um endereço de documentação` | troque pelo IP/domínio real |
 
 ### 8.10 Disco cheio no servidor
@@ -483,14 +483,14 @@ Se ainda aparece no `nft`, você aplicou o ruleset antigo.
 ```bash
 sudo journalctl --vacuum-size=200M
 df -h /var
-sudo fio-server health --dir /etc/fio      # acusa disco > 90%
+sudo desjanjador-server health --dir /etc/fio      # acusa disco > 90%
 ```
 
 ---
 
 ## 9. Referência rápida
 
-### 9.1 Comandos do `fio-server`
+### 9.1 Comandos do `desjanjador-server`
 
 | comando | para que serve |
 |---|---|
@@ -529,7 +529,7 @@ Exit codes: `0` ok, `2` uso incorreto, `65` conflito (nome/IP duplicado),
 |---|---|
 | `fio-firewall.service` | aplica `/etc/fio/nftables.conf` no boot |
 | `fio-wg.service` | `wg-quick up/down wg0` (Type=oneshot, RemainAfterExit) |
-| `fio-health.service` + `.timer` | `fio-server health --json` a cada 5 min |
+| `fio-health.service` + `.timer` | `desjanjador-server health --json` a cada 5 min |
 | `fio-monitor.service` + `.timer` | métricas locais a cada 1 min |
 
 ### 9.4 Documentos relacionados

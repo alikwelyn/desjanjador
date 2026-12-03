@@ -174,11 +174,11 @@ pub fn config_to_toml(config: &ServerConfig) -> String {
     out.push_str(
         "# ============================================================================\n",
     );
-    out.push_str("# Fio — configuração do servidor (bare metal Linux)\n");
+    out.push_str("# desjanjador — configuração do servidor (bare metal Linux)\n");
     out.push_str(
         "# ============================================================================\n",
     );
-    out.push_str("# Gerado por `fio-server init`.\n");
+    out.push_str("# Gerado por `desjanjador-server init`.\n");
     out.push_str(&format!(
         "# Criado em: {} ({})\n",
         crate::util::iso8601_utc(config.created_unix),
@@ -188,7 +188,7 @@ pub fn config_to_toml(config: &ServerConfig) -> String {
     out.push_str("#\n");
     out.push_str("# Este arquivo NÃO contém segredos. A chave privada do servidor vive em\n");
     out.push_str("# `server.key` (mesmo diretório, permissão 0600) e nunca deve ser copiada.\n");
-    out.push_str("# Depois de editar, rode `fio-server check --dir <este diretório>`.\n");
+    out.push_str("# Depois de editar, rode `desjanjador-server check --dir <este diretório>`.\n");
     out.push_str(
         "# ============================================================================\n",
     );
@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn toml_gerado_tem_comentarios_em_pt_br() {
         let text = config_to_toml(&config());
-        assert!(text.contains("# Fio — configuração do servidor"));
+        assert!(text.contains("# desjanjador — configuração do servidor"));
         assert!(text.contains("# Versão do formato deste arquivo"));
         // O arquivo público nunca pode conter a chave privada.
         assert!(!text.contains("PrivateKey"));

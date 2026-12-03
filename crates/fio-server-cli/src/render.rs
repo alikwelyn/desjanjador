@@ -234,11 +234,11 @@ pub fn render_wg_conf(
     out.push_str(
         "# =============================================================================\n",
     );
-    out.push_str("# Fio — configuração da interface WireGuard do servidor\n");
+    out.push_str("# desjanjador — configuração da interface WireGuard do servidor\n");
     out.push_str(
         "# =============================================================================\n",
     );
-    out.push_str("# Gerado por `fio-server render` em ");
+    out.push_str("# Gerado por `desjanjador-server render` em ");
     out.push_str(&iso8601_utc(now_unix));
     out.push_str(" — NÃO EDITE À MÃO.\n");
     out.push_str("# Fonte: server.toml + peers.json (mesmo diretório).\n");
@@ -436,12 +436,12 @@ pub fn render_peers_nft(
     out.push_str(
         "# =============================================================================\n",
     );
-    out.push_str("# Fio — conjunto de IPs autorizados (peers ativos)\n");
+    out.push_str("# desjanjador — conjunto de IPs autorizados (peers ativos)\n");
     out.push_str(
         "# =============================================================================\n",
     );
     out.push_str(&format!(
-        "# Gerado por `fio-server render` em {} — NÃO EDITE À MÃO.\n",
+        "# Gerado por `desjanjador-server render` em {} — NÃO EDITE À MÃO.\n",
         iso8601_utc(now_unix)
     ));
     out.push_str(&format!(

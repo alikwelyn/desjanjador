@@ -1,4 +1,4 @@
-//! `FioService.exe` — serviço privilegiado do Fio.
+//! `desjanjador-service.exe` — serviço privilegiado do desjanjador.
 //!
 //! Modos de execução:
 //!
@@ -10,7 +10,7 @@
 //! | `--install-service` / `--uninstall-service` | registra/remove no SCM (precisa de Administrador) |
 //! | `--dry-run` | força motor mock + política noop: nunca toca na rede |
 //! | `--engine auto|wireguard|mock` | escolhe o transporte |
-//! | `--data-dir <path>` | muda a raiz de dados (equivale a `FIO_DATA_DIR`) |
+//! | `--data-dir <path>` | muda a raiz de dados (equivale a `DESJANJADOR_DATA_DIR`) |
 //! | `--log-level <nivel>` | `trace`, `debug`, `info`, `warn`, `error` |
 //!
 //! ## Ordem de inicialização do runtime
@@ -25,7 +25,7 @@
 //! ## Limitações reais
 //!
 //! * Sem `--console`, o serviço roda como `LocalSystem` e o log vai para
-//!   `%ProgramData%\Fio\logs\fio-service.log`; em `--console` vai para o stdout.
+//!   `%ProgramData%\desjanjador\logs\fio-service.log`; em `--console` vai para o stdout.
 //! * `Ctrl+C` no modo console encerra de forma graciosa (desconecta e restaura).
 //! * Não há hot reload de configuração: `SetConfig` é aplicado na hora, mas
 //!   mudanças de motor exigem reiniciar o serviço.
@@ -54,12 +54,12 @@ use fio_network::EngineKind;
 use crate::lifecycle::{Lifecycle, LifecycleOptions, WatchdogAction};
 use crate::service_ctl::ServiceRunOptions;
 
-/// Serviço privilegiado do Fio: túnel WireGuard + política de rotas.
+/// Serviço privilegiado do desjanjador: túnel WireGuard + política de rotas.
 #[derive(Debug, Parser)]
 #[command(
-    name = "FioService",
+    name = "DesjanjadorService",
     version,
-    about = "Fio Network Service — túnel WireGuard e roteamento seletivo",
+    about = "desjanjador network service — túnel WireGuard e roteamento seletivo",
     long_about = None
 )]
 struct Cli {
@@ -71,7 +71,7 @@ struct Cli {
     #[arg(long, value_name = "auto|wireguard|mock")]
     engine: Option<String>,
 
-    /// Raiz de dados alternativa (equivale à variável FIO_DATA_DIR).
+    /// Raiz de dados alternativa (equivale à variável DESJANJADOR_DATA_DIR).
     #[arg(long, value_name = "PATH")]
     data_dir: Option<PathBuf>,
 
@@ -101,7 +101,7 @@ fn main() -> ExitCode {
 
     // `--data-dir` precisa valer antes de qualquer acesso a caminhos.
     if let Some(dir) = &cli.data_dir {
-        std::env::set_var("FIO_DATA_DIR", dir);
+        std::env::set_var("DESJANJADOR_DATA_DIR", dir);
     }
 
     let level = cli.log_level.clone().unwrap_or_else(|| "info".to_string());
@@ -551,7 +551,7 @@ mod tests {
     #[test]
     fn cli_parseia_os_modos() {
         let cli = Cli::try_parse_from([
-            "FioService",
+            "DesjanjadorService",
             "--console",
             "--engine",
             "mock",
@@ -565,16 +565,18 @@ mod tests {
         assert!(cli.dry_run);
         assert_eq!(cli.log_level.as_deref(), Some("debug"));
 
-        let cli = Cli::try_parse_from(["FioService", "--selftest"]).expect("parse");
+        let cli = Cli::try_parse_from(["DesjanjadorService", "--selftest"]).expect("parse");
         assert!(cli.selftest);
         assert!(!cli.install_service);
     }
 
     #[test]
     fn cli_aceita_instalacao_e_remocao() {
-        let cli = Cli::try_parse_from(["FioService", "--install-service"]).expect("install");
+        let cli =
+            Cli::try_parse_from(["DesjanjadorService", "--install-service"]).expect("install");
         assert!(cli.install_service);
-        let cli = Cli::try_parse_from(["FioService", "--uninstall-service"]).expect("uninstall");
+        let cli =
+            Cli::try_parse_from(["DesjanjadorService", "--uninstall-service"]).expect("uninstall");
         assert!(cli.uninstall_service);
     }
 

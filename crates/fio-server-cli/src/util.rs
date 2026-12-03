@@ -144,7 +144,7 @@ fn tmp_path(path: &Path) -> PathBuf {
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "fio".to_string());
+        .unwrap_or_else(|| "desjanjador".to_string());
     let pid = std::process::id();
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -155,7 +155,7 @@ fn tmp_path(path: &Path) -> PathBuf {
 }
 
 /// Aplica permissão `0600` em `path` (Unix). Em Windows é no-op documentado:
-/// o ACL herdado do diretório (`%ProgramData%\Fio`) é quem protege o arquivo.
+/// o ACL herdado do diretório (`%ProgramData%\desjanjador`) é quem protege o arquivo.
 pub fn restrict_permissions(path: &Path) -> FioResult<()> {
     #[cfg(unix)]
     {

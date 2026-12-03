@@ -1,6 +1,6 @@
-# Notices de terceiros — Fio
+# Notices de terceiros — desjanjador
 
-O Fio não embute bibliotecas de VPN comercial, runtime JavaScript, WebView ou
+O desjanjador não embute bibliotecas de VPN comercial, runtime JavaScript, WebView ou
 frameworks de UI. As dependências são crates do ecossistema Rust (listadas em
 `Cargo.lock` e auditadas por `cargo-deny`/`cargo-audit`) e, opcionalmente, a
 `wireguard.dll` oficial distribuída pelo projeto WireGuard.
@@ -15,7 +15,7 @@ frameworks de UI. As dependências são crates do ecossistema Rust (listadas em
   com `scripts/fetch-wireguard.ps1` (download do MSI oficial + extração sem elevação)
   e incluído no instalador apenas se estiver presente. A licença aplicável é a do
   projeto WireGuard; este repositório não relicencia a DLL.
-- O Fio carrega a DLL por caminho absoluto, com verificação de SHA-256 antes de
+- O desjanjador carrega a DLL por caminho absoluto, com verificação de SHA-256 antes de
   chamar qualquer função. Não modifica, não faz patch e não redistribui drivers.
 
 ## Crates Rust

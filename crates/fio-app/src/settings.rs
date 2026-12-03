@@ -3,7 +3,7 @@
 //! A fonte de verdade é o `config.toml` do serviço (`ui.close_to_tray`,
 //! `ui.minimize_to_tray`, `ui.start_with_windows`). Quando o arquivo não pode
 //! ser lido — instalação ausente, permissão negada, JSON quebrado — a
-//! interface cai para um arquivo local em `%LOCALAPPDATA%\Fio\ui-prefs.json` e,
+//! interface cai para um arquivo local em `%LOCALAPPDATA%\desjanjador\ui-prefs.json` e,
 //! por último, para os padrões (esconder na bandeja).
 
 use std::path::{Path, PathBuf};

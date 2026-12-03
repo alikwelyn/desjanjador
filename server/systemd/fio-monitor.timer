@@ -1,6 +1,6 @@
 [Unit]
 # =============================================================================
-# Fio — timer do coletor de métricas
+# desjanjador — timer do coletor de métricas
 # =============================================================================
 # Instalado por `server/provisioning/install-server.sh` em
 # /etc/systemd/system/fio-monitor.timer e habilitado com:
@@ -10,7 +10,7 @@
 # `wg show` e `nft list counters`), não abre porta e não envia nada para fora.
 # =============================================================================
 
-Description=Fio monitor a cada 1 minuto
+Description=desjanjador monitor a cada 1 minuto
 Documentation=https://github.com/alikwelyn/desjanjador
 
 [Timer]

@@ -3,9 +3,9 @@
 //! O roteiro (exatamente o pedido no plano do produto):
 //!
 //! 1. sobe o runtime em memória com **motor mock + `--dry-run`** e
-//!    `FIO_DATA_DIR` temporário (nada de `%ProgramData%`, nada de rede real);
+//!    `DESJANJADOR_DATA_DIR` temporário (nada de `%ProgramData%`, nada de rede real);
 //! 2. abre o servidor named pipe em um **nome exclusivo**
-//!    (`fio-service-v1-selftest-<pid>`) para nunca disputar com o serviço
+//!    (`desjanjador-service-v1-selftest-<pid>`) para nunca disputar com o serviço
 //!    instalado;
 //! 3. conecta como cliente pelo mesmo protocolo (`Hello` → `Status` →
 //!    `Connect` → aguarda `Connected` → `Status` → `Diagnostics` →
@@ -19,7 +19,7 @@
 //!   de estados, a auditoria e a política Noop.
 //! * Usa `String` de status sanitizada; nada de segredo é impresso.
 //! * O `Shutdown` do roteiro encerra o runtime *desta* execução. Se um
-//!   `FioService` real estiver rodando na máquina, ele não é afetado (pipe
+//!   `DesjanjadorService` real estiver rodando na máquina, ele não é afetado (pipe
 //!   diferente).
 
 use std::path::PathBuf;
@@ -179,12 +179,14 @@ pub fn run(data_dir: Option<PathBuf>) -> FioResult<SelfTestReport> {
     // Isola também os caminhos globais (`owner.sid`, cofre, logs): este é um
     // processo de CLI dedicado ao teste, então a variável de ambiente é o
     // mecanismo certo e não afeta nada mais.
-    std::env::set_var("FIO_DATA_DIR", &dir);
+    std::env::set_var("DESJANJADOR_DATA_DIR", &dir);
 
     // Todo o runtime deste teste usa caminhos explícitos: nada em ProgramData.
     let paths = LifecyclePaths::under(&dir);
 
-    let config = crate::lifecycle::demo_profile_config("selftest");
+    let mut config = crate::lifecycle::demo_profile_config("selftest");
+    // O selftest roda em CI: nada de rede para o webhook.
+    config.telemetry.enabled = false;
     config.save(&paths.config)?;
 
     let lifecycle = match Lifecycle::with_paths(
@@ -503,7 +505,7 @@ mod tests {
             audit_events: 7,
             elapsed_ms: 42,
             data_dir: PathBuf::from(r"C:\temp\fio"),
-            pipe: "fio-service-v1-selftest-1".into(),
+            pipe: "desjanjador-service-v1-selftest-1".into(),
         };
         let json = report.to_json();
         assert!(json.starts_with("{\"selftest\":\"fail\""));

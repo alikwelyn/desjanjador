@@ -1,7 +1,7 @@
-//! # Fio — interface nativa
+//! # desjanjador — interface nativa
 //!
 //! Binário Win32 puro (GDI, sem runtime extra) que mostra o estado da conexão,
-//! conversa com `FioService.exe` por Named Pipe e cuida da atualização
+//! conversa com `desjanjador-service.exe` por Named Pipe e cuida da atualização
 //! obrigatória.
 //!
 //! Modos de uso (CLI):
@@ -37,12 +37,12 @@ use fio_telemetry::sender::SendOutcome;
 use crate::preview::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use crate::view::PreviewState;
 
-/// Interface do Fio.
+/// Interface do desjanjador.
 #[derive(Debug, Parser)]
 #[command(
-    name = "Fio",
+    name = "desjanjador",
     version = env!("CARGO_PKG_VERSION"),
-    about = "Fio — Private Network Relay (interface nativa)",
+    about = "desjanjador — Private Network Relay (interface nativa)",
     long_about = None
 )]
 struct Cli {
@@ -95,7 +95,7 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     if std::env::args_os().len() > 1 {
         // Só anexa se a saída não estiver redirecionada: se o pai já passou um
-        // arquivo/pipe em STDOUT, mexer aqui quebraria Fio.exe --version > x.
+        // arquivo/pipe em STDOUT, mexer aqui quebraria desjanjador.exe --version > x.
         // SAFETY: GetStdHandle/AttachConsole não transferem ownership; handles
         // inválidos são tratados explicitamente.
         unsafe {
@@ -130,7 +130,7 @@ fn main() -> ExitCode {
 fn run_preview(cli: &Cli, path: &Path) -> ExitCode {
     let Some(state) = PreviewState::parse(&cli.preview_state) else {
         eprintln!(
-            "fio: estado inválido {:?} — use disconnected, connected, update, error, degraded, busy ou diagnostics",
+            "desjanjador: estado inválido {:?} — use disconnected, connected, update, error, degraded, busy ou diagnostics",
             cli.preview_state
         );
         return ExitCode::from(2);
@@ -150,7 +150,7 @@ fn run_preview(cli: &Cli, path: &Path) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(err) => {
-            eprintln!("fio: {err}");
+            eprintln!("desjanjador: {err}");
             ExitCode::from(1)
         }
     }
@@ -219,7 +219,7 @@ fn run_report(note: &str) -> ExitCode {
             let checks = vec![
                 fio_core::ipc::DiagnosticCheck {
                     id: "service".to_string(),
-                    label: "Serviço do Fio".to_string(),
+                    label: "Serviço do desjanjador".to_string(),
                     ok: false,
                     detail: service_error
                         .clone()
@@ -255,7 +255,7 @@ fn run_report(note: &str) -> ExitCode {
     let report = fio_telemetry::Report::diagnostic(&status, note)
         .with_checks(checks)
         .with_logs(logs)
-        .with_extra("origem", "Fio.exe --report")
+        .with_extra("origem", "desjanjador.exe --report")
         .with_extra(
             "servico",
             if service_online {
@@ -295,7 +295,7 @@ mod tests {
     fn cli_aceita_os_modos_documentados() {
         // `try_parse_from` não abre janela: só valida os argumentos.
         let cli = Cli::try_parse_from([
-            "Fio",
+            "desjanjador",
             "--render-preview",
             "reports/ui.bmp",
             "--preview-state",
@@ -310,15 +310,16 @@ mod tests {
         assert_eq!(cli.preview_width, Some(640));
         assert!(!cli.bench_startup);
 
-        let cli = Cli::try_parse_from(["Fio", "--bench-startup"]).expect("bench válido");
+        let cli = Cli::try_parse_from(["desjanjador", "--bench-startup"]).expect("bench válido");
         assert!(cli.bench_startup);
         assert!(cli.render_preview.is_none());
 
-        let cli = Cli::try_parse_from(["Fio", "--report", "nota com espaços"]).expect("nota");
+        let cli =
+            Cli::try_parse_from(["desjanjador", "--report", "nota com espaços"]).expect("nota");
         assert_eq!(cli.report.as_deref(), Some("nota com espaços"));
-        let cli = Cli::try_parse_from(["Fio", "--report"]).expect("nota implícita");
+        let cli = Cli::try_parse_from(["desjanjador", "--report"]).expect("nota implícita");
         assert_eq!(cli.report.as_deref(), Some(""));
-        let cli = Cli::try_parse_from(["Fio"]).expect("sem argumentos");
+        let cli = Cli::try_parse_from(["desjanjador"]).expect("sem argumentos");
         assert!(cli.render_preview.is_none() && cli.report.is_none() && !cli.bench_startup);
     }
 }

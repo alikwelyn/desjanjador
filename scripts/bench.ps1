@@ -1,4 +1,4 @@
-# Medições de referência do Fio (executadas localmente ou no CI).
+# Medições de referência do desjanjador (executadas localmente ou no CI).
 #
 # Não inventa números: cada métrica vem de uma execução real ou é marcada como
 # "indisponível". Requer binários release já construídos.
@@ -44,23 +44,23 @@ function Get-Percentile([double[]]$Values, [double]$P) {
 
 # --- Tamanho dos binários -------------------------------------------------
 $exes = @{
-    'Fio.exe'         = 'target\release\Fio.exe'
-    'FioService.exe'  = 'target\release\FioService.exe'
-    'fio-server.exe'  = 'target\release\fio-server.exe'
+    'desjanjador.exe'         = 'target\release\desjanjador.exe'
+    'desjanjador-service.exe'  = 'target\release\desjanjador-service.exe'
+    'desjanjador-server.exe'  = 'target\release\desjanjador-server.exe'
 }
 foreach ($k in $exes.Keys) {
     $p = $exes[$k]
     if (Test-Path $p) {
         $mb = [math]::Round((Get-Item $p).Length / 1MB, 2)
-        Add-Metric "tamanho_$k" $mb 'MB' 'Fio.exe <= 5 MB' $p
+        Add-Metric "tamanho_$k" $mb 'MB' 'desjanjador.exe <= 5 MB' $p
     } else {
-        Add-Metric "tamanho_$k" $null 'MB' 'Fio.exe <= 5 MB' 'binário não construído'
+        Add-Metric "tamanho_$k" $null 'MB' 'desjanjador.exe <= 5 MB' 'binário não construído'
     }
 }
 
 # --- Selftest do serviço (motor mock, sem admin) ---------------------------
-$svc = 'target\release\FioService.exe'
-if ((Test-Path $svc) -and $env:FIO_DATA_DIR) {
+$svc = 'target\release\desjanjador-service.exe'
+if ((Test-Path $svc) -and $env:DESJANJADOR_DATA_DIR) {
     $elapsed = @()
     $peakWs = @()
     for ($i = 0; $i -lt $Runs; $i++) {
@@ -87,7 +87,7 @@ if ((Test-Path $svc) -and $env:FIO_DATA_DIR) {
     Add-Metric 'selftest_p95_ms' ([math]::Round($p95, 1)) 'ms' 'quanto menor melhor' "ciclo completo connect/disconnect em motor mock, $Runs execuções"
     Add-Metric 'servico_pico_working_set_mb' ([math]::Round(($peakWs | Measure-Object -Maximum).Maximum, 2)) 'MB' '<= 25 MB' 'pico do processo do serviço durante o selftest'
 } else {
-    Add-Metric 'selftest_p95_ms' $null 'ms' '—' 'defina FIO_DATA_DIR e construa release para medir'
+    Add-Metric 'selftest_p95_ms' $null 'ms' '—' 'defina DESJANJADOR_DATA_DIR e construa release para medir'
 }
 
 # --- Latência local de rede (ICMP) ---------------------------------------
@@ -146,7 +146,7 @@ $outDir = Split-Path $Out -Parent
 if ($outDir -and -not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
 $report | ConvertTo-Json -Depth 8 | Set-Content -Path $Out -Encoding UTF8
 
-Write-Host "=== Fio · benchmark ==="
+Write-Host "=== desjanjador · benchmark ==="
 foreach ($m in $metrics) {
     "{0,-32} {1,10} {2,-4} meta: {3}" -f $m.name, $m.value, $m.unit, $m.target
 }

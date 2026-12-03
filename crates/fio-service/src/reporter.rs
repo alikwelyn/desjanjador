@@ -9,7 +9,7 @@
 //! ## Limitações reais
 //!
 //! * `send` pode falhar (sem rede, webhook fora): nesse caso o relatório vai
-//!   para a fila em `%LOCALAPPDATA%\Fio\telemetry-queue.jsonl` e é reenviado
+//!   para a fila em `%LOCALAPPDATA%\desjanjador\telemetry-queue.jsonl` e é reenviado
 //!   depois — o serviço **não** bloqueia esperando.
 //! * O envio é síncrono (HTTP curto, timeout de 20 s no crate). O `dispatch`
 //!   chama isso fora de qualquer `Mutex` do lifecycle para não travar o IPC.
@@ -82,6 +82,41 @@ impl ReportSender {
             return Ok(ReportOutcome::Disabled);
         }
         let report = fio_telemetry::Report::diagnostic(status, note).with_checks(checks);
+        self.send_report(&report)
+    }
+
+    /// Envia um relatório de **erro** (transição para Error, rollback
+    /// incompleto, falha de atualização). É o caminho usado pela telemetria
+    /// automática: ReportKind::Error + código estável do erro nas extras.
+    pub fn send_error(
+        &self,
+        status: &StatusReport,
+        note: &str,
+        code: &str,
+    ) -> FioResult<ReportOutcome> {
+        if !self.inner.is_enabled() {
+            return Ok(ReportOutcome::Disabled);
+        }
+        let report = fio_telemetry::Report::new(fio_telemetry::ReportKind::Error, note)
+            .with_status(status.clone())
+            .with_extra("erro_code", code)
+            .with_extra("erro_hora_unix", fio_core::events::now_unix().to_string());
+        self.send_report(&report)
+    }
+
+    /// Envia um relatório de atualização (falha de download/verificação).
+    pub fn send_update_failure(
+        &self,
+        status: &StatusReport,
+        note: &str,
+        code: &str,
+    ) -> FioResult<ReportOutcome> {
+        if !self.inner.is_enabled() {
+            return Ok(ReportOutcome::Disabled);
+        }
+        let report = fio_telemetry::Report::new(fio_telemetry::ReportKind::Update, note)
+            .with_status(status.clone())
+            .with_extra("update_code", code);
         self.send_report(&report)
     }
 

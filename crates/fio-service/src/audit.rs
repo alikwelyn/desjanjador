@@ -1,6 +1,6 @@
 //! Auditoria do serviço: um único ponto de escrita do `audit.jsonl`.
 //!
-//! Toda decisão do `FioService` passa por aqui: transições de estado, falhas de
+//! Toda decisão do `DesjanjadorService` passa por aqui: transições de estado, falhas de
 //! motor, rollback, IPC rejeitado, atualização e importação de perfil. Os
 //! eventos são [`fio_core::events::AuditEvent`] já sanitizados na construção —
 //! nunca colocamos chave, token ou blob no log.
@@ -12,7 +12,7 @@
 //!   derrubar o túnel (mas também nunca é reportado como sucesso).
 //! * Rotação por tamanho (1 MiB × 5 arquivos) herdada do `AuditWriter` do
 //!   `fio-core`: não há retenção por data nem compactação.
-//! * O arquivo fica em `%ProgramData%\Fio\logs\audit.jsonl`; quem for
+//! * O arquivo fica em `%ProgramData%\desjanjador\logs\audit.jsonl`; quem for
 //!   Administrador/SYSTEM lê tudo — é auditoria local, não prova criptográfica.
 
 use std::path::{Path, PathBuf};

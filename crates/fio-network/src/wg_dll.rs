@@ -97,7 +97,7 @@ use fio_core::{FioError, FioResult};
 use crate::engine::{EngineEvent, EngineKind, EngineSpec, EngineStatus, TunnelEngine};
 
 /// Nome do tipo de túnel passado em `WireGuardCreateAdapter`.
-const TUNNEL_TYPE: &str = "Fio";
+const TUNNEL_TYPE: &str = "desjanjador";
 
 /// Tamanho da chave Curve25519 exigido pela ABI.
 pub const WG_KEY_LEN: usize = 32;
@@ -112,7 +112,7 @@ pub struct WgDllConfig {
     pub dll_path: Option<PathBuf>,
     /// SHA-256 esperado (vem de `EngineConfig::dll_sha256`).
     pub expected_sha256: Option<String>,
-    /// Diretório da instalação (`FioService.exe`) — usado para caminho relativo.
+    /// Diretório da instalação (`desjanjador-service.exe`) — usado para caminho relativo.
     pub install_dir: PathBuf,
 }
 
@@ -1247,7 +1247,7 @@ mod tests {
 
     fn spec() -> EngineSpec {
         EngineSpec {
-            adapter_name: "Fio".into(),
+            adapter_name: "desjanjador".into(),
             private_key: vec![7u8; 32],
             address: "10.66.0.2/32".into(),
             dns: None,
@@ -1341,7 +1341,7 @@ mod tests {
         let config = WgDllConfig {
             dll_path: Some(PathBuf::from("driver/wireguard.dll")),
             expected_sha256: None,
-            install_dir: PathBuf::from(r"C:\Program Files\Fio"),
+            install_dir: PathBuf::from(r"C:\Program Files\desjanjador"),
         };
         let resolved = resolve_dll_path(&config).expect("resolver");
         assert!(resolved.to_string_lossy().contains("Program Files"));

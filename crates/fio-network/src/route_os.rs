@@ -22,7 +22,7 @@
 //!   `ERROR_ACCESS_DENIED` sem elevação. O erro é propagado com texto claro —
 //!   nunca engolido.
 //! * `list_interfaces` é derivada das rotas + `GetIfEntry2`: interfaces sem
-//!   nenhuma rota não aparecem. Para o Fio isso basta (adaptador do túnel
+//!   nenhuma rota não aparecem. Para o desjanjador isso basta (adaptador do túnel
 //!   sempre tem rota), mas não é um inventário completo da máquina.
 //! * Não há noção de "dono" da rota na API: distinguimos as nossas por
 //!   destino + LUID. Se outro programa criar exatamente a mesma rota, a

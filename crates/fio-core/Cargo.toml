@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — modelos, configuração, máquina de estados e protocolo IPC"
+description = "desjanjador — modelos, configuração, máquina de estados e protocolo IPC"
 
 [dependencies]
 serde = { workspace = true }

@@ -43,7 +43,7 @@ pub fn render_client_profile(
     out.push_str(
         "# ============================================================================\n",
     );
-    out.push_str("# Fio — perfil WireGuard individual\n");
+    out.push_str("# desjanjador — perfil WireGuard individual\n");
     out.push_str(
         "# ============================================================================\n",
     );
@@ -56,10 +56,12 @@ pub fn render_client_profile(
     out.push_str(&config.server.endpoint);
     out.push('\n');
     out.push_str("#\n");
-    out.push_str("# Importe este arquivo no app Fio (Windows) ou no cliente WireGuard oficial.\n");
+    out.push_str(
+        "# Importe este arquivo no app desjanjador (Windows) ou no cliente WireGuard oficial.\n",
+    );
     out.push_str("# ATENÇÃO: este arquivo contém a SUA chave privada. Não compartilhe.\n");
     out.push_str("# Se vazar: peça ao dono do servidor para revogar este peer\n");
-    out.push_str("#          (`fio-server peer revoke`) e gerar um novo.\n");
+    out.push_str("#          (`desjanjador-server peer revoke`) e gerar um novo.\n");
     out.push_str(
         "# ============================================================================\n",
     );
@@ -83,7 +85,7 @@ pub fn render_client_profile(
     out
 }
 
-/// `AllowedIPs` padrão do perfil: túnel total (o app Fio faz o roteamento
+/// `AllowedIPs` padrão do perfil: túnel total (o app desjanjador faz o roteamento
 /// seletivo por aplicativo; o perfil em si é full-tunnel).
 pub fn default_allowed_ips() -> String {
     "0.0.0.0/0, ::/0".to_string()
@@ -171,7 +173,7 @@ mod tests {
         ServerConfig {
             schema: crate::SERVER_SCHEMA,
             created_unix: 1_700_000_000,
-            generator: "fio-server teste".into(),
+            generator: "desjanjador-server teste".into(),
             server: ServerSection {
                 endpoint: "203.0.113.10:51820".into(),
                 public_key: "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=".into(),
@@ -228,7 +230,7 @@ mod tests {
     fn perfil_inclui_cabecalho_e_aviso() {
         let pair = crate::keys::generate().expect("gera");
         let text = render_client_profile(&config(), &peer(), pair.private_key(), 0);
-        assert!(text.contains("# Fio — perfil WireGuard individual"));
+        assert!(text.contains("# desjanjador — perfil WireGuard individual"));
         assert!(text.contains("ATENÇÃO: este arquivo contém a SUA chave privada"));
         assert!(text.contains("[Interface]"));
         assert!(text.contains("[Peer]"));

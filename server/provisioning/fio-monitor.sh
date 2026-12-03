@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Fio — coletor de métricas local (leve, sem agente externo)
+# desjanjador — coletor de métricas local (leve, sem agente externo)
 # =============================================================================
 # Instalado em /usr/local/lib/fio/fio-monitor.sh por install-server.sh e
 # executado pelo systemd (fio-monitor.timer) a cada minuto.
 #
 # O que faz:
-#   - roda `fio-server health --json` (diagnóstico completo, já tolerante a
+#   - roda `desjanjador-server health --json` (diagnóstico completo, já tolerante a
 #     falha) e acrescenta uptime, load average, memória e contadores do nft;
 #   - grava o resultado em /var/lib/fio/metrics.json de forma atômica;
 #   - mantém uma geração anterior em /var/lib/fio/metrics.1.json.
@@ -26,7 +26,7 @@ set -euo pipefail
 STATE_DIR="${FIO_STATE_DIR:-/var/lib/fio}"
 METRICS_FILE="${STATE_DIR}/metrics.json"
 PREV_FILE="${STATE_DIR}/metrics.1.json"
-FIO_SERVER="${FIO_SERVER_BIN:-/usr/local/bin/fio-server}"
+FIO_SERVER="${FIO_SERVER_BIN:-/usr/local/bin/desjanjador-server}"
 FIO_DIR="${FIO_CONFIG_DIR:-/etc/fio}"
 
 log()  { printf '[fio-monitor] %s\n' "$*" >&2; }
@@ -40,7 +40,7 @@ chmod 0750 "$STATE_DIR" 2>/dev/null || true
 tmp_file="$(mktemp "${STATE_DIR}/.metrics.XXXXXX")"
 trap 'rm -f "$tmp_file"' EXIT
 
-# --- 1) diagnóstico do Fio ----------------------------------------------------
+# --- 1) diagnóstico do desjanjador ----------------------------------------------------
 health_json="{}"
 if [[ -x "$FIO_SERVER" ]]; then
     # `|| true`: o health devolve 1 quando algo crítico falhou, mas o JSON é
@@ -50,7 +50,7 @@ if [[ -x "$FIO_SERVER" ]]; then
     # Garante que é JSON válido antes de continuar.
     if ! printf '%s' "$health_json" | jq -e . >/dev/null 2>&1; then
         health_json="{}"
-        log "aviso: saída do fio-server health não é JSON válido"
+        log "aviso: saída do desjanjador-server health não é JSON válido"
     fi
 else
     log "aviso: $FIO_SERVER não encontrado; gravando só métricas do sistema"

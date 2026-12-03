@@ -127,7 +127,7 @@ pub struct ServerConfig {
     pub schema: u32,
     /// Quando o `init` rodou.
     pub created_unix: i64,
-    /// Quem gerou (`fio-server 0.1.0`), usado pelo `check`.
+    /// Quem gerou (`desjanjador-server 0.1.0`), usado pelo `check`.
     #[serde(default)]
     pub generator: String,
     /// `[server]`
@@ -596,8 +596,9 @@ impl PeersFile {
 /// Linhas de `_doc` gravadas no `peers.json` (JSON não aceita comentários).
 pub fn doc_lines() -> Vec<String> {
     vec![
-        "Fio — cadastro de peers do túnel (schema 1).".to_string(),
-        "Gerado e mantido por `fio-server`; não edite à mão sem parar o servidor.".to_string(),
+        "desjanjador — cadastro de peers do túnel (schema 1).".to_string(),
+        "Gerado e mantido por `desjanjador-server`; não edite à mão sem parar o servidor."
+            .to_string(),
         "revoked_unix = null  -> peer ativo (entra no wg0.conf e no nftables).".to_string(),
         "revoked_unix = <int> -> peer revogado (histórico preservado para auditoria).".to_string(),
         "private_key é a chave privada DO CLIENTE, guardada só para `peer export`.".to_string(),

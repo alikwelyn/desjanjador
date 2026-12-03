@@ -1,4 +1,4 @@
-//! Cliente IPC mínimo — o mesmo protocolo que o `Fio.exe` usa.
+//! Cliente IPC mínimo — o mesmo protocolo que o `desjanjador.exe` usa.
 //!
 //! Existe para o `--selftest` provar o caminho completo (pipe → serviço →
 //! lifecycle → rede simulada) **sem depender da interface gráfica**. Também
@@ -20,7 +20,7 @@
 use fio_core::ipc::{Request, RequestEnvelope, ResponseEnvelope, MAX_LINE_BYTES};
 use fio_core::{FioError, FioResult};
 
-/// Nome completo do pipe a partir do nome curto (`fio-service-v1`).
+/// Nome completo do pipe a partir do nome curto (`desjanjador-service-v1`).
 pub fn pipe_full_path(name: &str) -> String {
     if name.starts_with(r"\\") {
         name.to_string()
@@ -282,7 +282,10 @@ mod tests {
 
     #[test]
     fn caminho_do_pipe_e_montado() {
-        assert_eq!(pipe_full_path("fio-service-v1"), r"\\.\pipe\fio-service-v1");
+        assert_eq!(
+            pipe_full_path("desjanjador-service-v1"),
+            r"\\.\pipe\desjanjador-service-v1"
+        );
         // Caminho já completo não é duplicado.
         assert_eq!(pipe_full_path(r"\\.\pipe\outro"), r"\\.\pipe\outro");
     }

@@ -52,7 +52,7 @@ impl Default for HttpOptions {
             timeout_secs: 20,
             max_bytes: 16 * 1024 * 1024,
             follow_redirects: true,
-            user_agent: format!("Fio/{} (Windows)", fio_core::version::VERSION),
+            user_agent: format!("desjanjador/{} (Windows)", fio_core::version::VERSION),
             accept: "application/json".to_string(),
         }
     }

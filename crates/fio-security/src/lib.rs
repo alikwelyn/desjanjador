@@ -1,13 +1,13 @@
 //! # fio-security
 //!
-//! Tudo o que no Fio toca segredo, ACL ou integridade de binário vive aqui.
+//! Tudo o que no desjanjador toca segredo, ACL ou integridade de binário vive aqui.
 //! Nenhum outro crate do workspace chama DPAPI, `SetNamedSecurityInfoW` ou
 //! `ConvertStringSecurityDescriptorToSecurityDescriptorW` diretamente.
 //!
 //! ## Responsabilidades
 //!
 //! * [`dpapi`] — proteger/desproteger blobs com a DPAPI do Windows
-//!   (escopo de usuário e de máquina), com entropia fixa do Fio.
+//!   (escopo de usuário e de máquina), com entropia fixa do desjanjador.
 //! * [`credentials`] — cofre `secrets.dat`: header `FIOSEC\x01` + JSON com
 //!   entradas cifradas em base64. Nunca guarda texto claro, nunca loga valor.
 //! * [`permissions`] — identidade do processo (SID), elevação, SDDL do named

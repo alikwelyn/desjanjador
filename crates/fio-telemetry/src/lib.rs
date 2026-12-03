@@ -1,6 +1,6 @@
 //! # fio-telemetry
 //!
-//! Relatório de diagnóstico do Fio e envio para o **webhook do próprio dono do
+//! Relatório de diagnóstico do desjanjador e envio para o **webhook do próprio dono do
 //! projeto** (nada de terceiros, nada de analytics de plataforma).
 //!
 //! Princípios:
@@ -8,9 +8,9 @@
 //!   [`fio_core::sanitize`] antes de qualquer serialização.
 //! * **Opt-out explícito**: `TelemetryConfig::enabled = false` desliga tudo;
 //!   o envio automático só acontece em falha/atualização e o relatório manual
-//!   é acionado pelo usuário (`Fio.exe --report`).
+//!   é acionado pelo usuário (`desjanjador.exe --report`).
 //! * **Fila em disco**: sem rede, o relatório fica em
-//!   `%LOCALAPPDATA%\Fio\telemetry-queue.jsonl` e é enviado depois.
+//!   `%LOCALAPPDATA%\desjanjador\telemetry-queue.jsonl` e é enviado depois.
 //!
 //! O limite do Discord (6000 caracteres por mensagem) é respeitado por
 //! [`report::Report::to_discord`], que corta campos em vez de falhar.

@@ -6,25 +6,25 @@ use crate::ipc::BuildInfo;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Commit git usado no build. `dev` quando compilado fora do repositório.
-pub const GIT_SHA: &str = match option_env!("FIO_GIT_SHA") {
+pub const GIT_SHA: &str = match option_env!("DESJANJADOR_GIT_SHA") {
     Some(s) => s,
     None => "dev",
 };
 
 /// Data/hora UTC do build em RFC 3339.
-pub const BUILD_DATE: &str = match option_env!("FIO_BUILD_DATE") {
+pub const BUILD_DATE: &str = match option_env!("DESJANJADOR_BUILD_DATE") {
     Some(s) => s,
     None => "desconhecida",
 };
 
 /// Alvo de compilação (`x86_64-pc-windows-msvc`).
-pub const TARGET: &str = match option_env!("FIO_TARGET") {
+pub const TARGET: &str = match option_env!("DESJANJADOR_TARGET") {
     Some(s) => s,
     None => "unknown",
 };
 
 /// Perfil de compilação (`release`, `debug`, `bench-lto`).
-pub const PROFILE: &str = match option_env!("FIO_PROFILE") {
+pub const PROFILE: &str = match option_env!("DESJANJADOR_PROFILE") {
     Some(s) => s,
     None => "unknown",
 };

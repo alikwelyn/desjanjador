@@ -43,7 +43,7 @@ use crate::lifecycle::Lifecycle;
 /// Opções do servidor.
 #[derive(Debug, Clone)]
 pub struct IpcServerOptions {
-    /// Nome curto do pipe (`fio-service-v1`). O `--selftest` usa um nome único.
+    /// Nome curto do pipe (`desjanjador-service-v1`). O `--selftest` usa um nome único.
     pub pipe_name: String,
     /// Quantas instâncias simultâneas o Windows pode criar.
     pub max_instances: u32,
@@ -153,7 +153,7 @@ pub fn start(lifecycle: Arc<Lifecycle>, options: IpcServerOptions) -> FioResult<
     let max_instances = options.max_instances.clamp(1, 255);
 
     let thread = std::thread::Builder::new()
-        .name("fio-ipc".into())
+        .name("desjanjador-ipc".into())
         .spawn(move || {
             if let Err(err) = serve_loop(
                 &server_lifecycle,
@@ -298,7 +298,7 @@ mod imp {
         // Uma única instância, reutilizada a cada sessão. Recriar a instância
         // por cliente exige FILE_CREATE_PIPE_INSTANCE verificado contra a DACL
         // do pipe e falhava com ERROR_ACCESS_DENIED depois do primeiro cliente
-        // (bug real detectado no teste de integração app+serviço). O Fio atende
+        // (bug real detectado no teste de integração app+serviço). O desjanjador atende
         // um cliente por vez, então sequencial é suficiente e mais simples.
         let mode: u32 = PIPE_ACCESS_DUPLEX
             | windows_sys::Win32::Storage::FileSystem::FILE_FLAG_FIRST_PIPE_INSTANCE;
@@ -331,7 +331,7 @@ mod imp {
         while !stop.load(Ordering::SeqCst) {
             // SAFETY: instância válida; bloqueia até um cliente conectar ou até
             // stop() fechar o handle.
-            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+            if std::env::var_os("DESJANJADOR_IPC_TRACE").is_some() {
                 eprintln!(
                     "[ipc] aguardando cliente (stop={})",
                     stop.load(Ordering::SeqCst)
@@ -382,11 +382,11 @@ mod imp {
                 }
             }
 
-            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+            if std::env::var_os("DESJANJADOR_IPC_TRACE").is_some() {
                 eprintln!("[ipc] sessao {} iniciada (pid {client_pid})", session_seq);
             }
             serve_session(lifecycle, pipe, session, stop);
-            if std::env::var_os("FIO_IPC_TRACE").is_some() {
+            if std::env::var_os("DESJANJADOR_IPC_TRACE").is_some() {
                 eprintln!("[ipc] sessao {} encerrada", session_seq);
             }
             // SAFETY: a instância continua sendo deste laço; volta ao estado

@@ -6,10 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — interface nativa Win32 (janela única, bandeja, atualização obrigatória)"
+description = "desjanjador — interface nativa Win32 (janela única, bandeja, atualização obrigatória)"
 
 [[bin]]
-name = "Fio"
+name = "desjanjador"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,16 +1,16 @@
-# Envia o relatório completo do projeto Fio para o webhook do dono.
+# Envia o relatório completo do projeto desjanjador para o webhook do dono.
 #
 # Uso: ./scripts/send-report.ps1 [-DryRun] [-Only 1,2,3]
 #
 # O webhook padrão é lido de crates/fio-core/src/config.rs (endpoint compilado,
-# ofuscado) ou de $env:FIO_REPORT_WEBHOOK. Nada de segredo é enviado: os
+# ofuscado) ou de $env:DESJANJADOR_REPORT_WEBHOOK. Nada de segredo é enviado: os
 # números vêm de git, arquivos, testes e benchmarks reais.
 
 [CmdletBinding()]
 param(
     [switch]$DryRun,
     [int[]]$Only = @(),
-    [string]$Webhook = $env:FIO_REPORT_WEBHOOK
+    [string]$Webhook = $env:DESJANJADOR_REPORT_WEBHOOK
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +47,7 @@ $loc = ($rsFiles | Get-Content | Measure-Object -Line).Lines
 $testLoc = ($rsFiles | Where-Object { $_.FullName -match 'test|tests' } | Get-Content | Measure-Object -Line).Lines
 
 $binSizes = @()
-foreach ($exe in @('Fio.exe', 'FioService.exe', 'fio-server.exe')) {
+foreach ($exe in @('desjanjador.exe', 'desjanjador-service.exe', 'desjanjador-server.exe')) {
     $p = "target\release\$exe"
     if (Test-Path $p) {
         $binSizes += [pscustomobject]@{ name = $exe; mb = [math]::Round((Get-Item $p).Length / 1MB, 2) }
@@ -88,10 +88,10 @@ $docList = (Get-ChildItem 'docs' -Filter '*.md' | ForEach-Object { $_.Name }) -j
 $messages = @()
 
 $messages += [ordered]@{
-    title = '1/6 · Fio — decisão, escopo e o que foi entregue'
+    title = '1/6 · desjanjador — decisão, escopo e o que foi entregue'
     color = 5793266
     description = @"
-**Fio** (*Private Network Relay*) — utilitário de rede seletivo, nativo Windows 10/11 x64, em **Rust puro**, com **servidor bare metal Linux próprio** via **WireGuard**. Sem Electron/Node/WebView, sem VPN comercial, sem login, sem telemetria de terceiros.
+**desjanjador** (*Private Network Relay*) — utilitário de rede seletivo, nativo Windows 10/11 x64, em **Rust puro**, com **servidor bare metal Linux próprio** via **WireGuard**. Sem Electron/Node/WebView, sem VPN comercial, sem login, sem telemetria de terceiros.
 
 **Decisões fechadas**
 • Linguagem: Rust · UI: Win32/GDI nativo · Distribuição: instalador único autocontido
@@ -118,13 +118,13 @@ $messages += [ordered]@{
     color = 3447003
     description = @"
 **Windows**
-``Fio.exe`` (Win32, tray, tela única) → JSON por linha → ``\\.\pipe\fio-service-v1`` → ``FioService.exe`` (SCM)
+``desjanjador.exe`` (Win32, tray, tela única) → JSON por linha → ``\\.\pipe\desjanjador-service-v1`` → ``desjanjador-service.exe`` (SCM)
 Serviço: **Lifecycle · Policy · Health · Recovery · Update Gate · Audit**
 Motor de rede: ``WireGuardEngine`` (DLL oficial, caminho absoluto + SHA-256) e ``MockEngine`` (CI/``--dry-run``, não toca a rede)
 Política: ``DestinationRoutes`` (real) · ``WfpPolicy`` (**pesquisa**) · ``NoopPolicy`` · rollback por ``RouteSnapshot`` persistido antes de aplicar
 
 **Linux (bare metal)**
-``wg0`` (kernel) · nftables com ``policy drop`` no forward e masquerade · systemd · ``fio-server`` (provisionamento, revogação, render de ``wg0.conf``/nftables)
+``wg0`` (kernel) · nftables com ``policy drop`` no forward e masquerade · systemd · ``desjanjador-server`` (provisionamento, revogação, render de ``wg0.conf``/nftables)
 
 **Máquina de estados explícita** (nada de flags booleanas): Disconnected → Preparing → Connecting → Connected → Degraded → Disconnecting → Recovering → Error, com ``UpdateRequired`` bloqueando o uso. Transições inválidas são rejeitadas e toda aplicação na rede tem snapshot em ``state.toml`` para reconciliação após crash/reboot/suspensão.
 
@@ -152,7 +152,7 @@ $messages += [ordered]@{
 **Atualização obrigatória (pedido do dono)** — ``dist/manifest.json`` no ``main`` é a fonte da verdade:
 1. app consulta o manifesto (``fio-update``); se ``latest > instalada`` → **banner + Conectar desabilitado**;
 2. o **serviço também recusa** ``Connect`` com ``IpcError::update_required`` (defesa em profundidade);
-3. baixa ``Fio-Setup-x64.exe`` do GitHub Release, confere **SHA-256** e executa silencioso;
+3. baixa ``Desjanjador-Setup-x64.exe`` do GitHub Release, confere **SHA-256** e executa silencioso;
 4. só depois de atualizar o bloqueio sai. Sem rede: usa cache local e mantém o bloqueio se a última checagem exigia atualização.
 
 **Telemetria** — nenhuma de terceiros. Relatório sanitizado vai para o **webhook do próprio dono** (opt-out em ``[telemetry] enabled=false``), com fila local quando não há rede. Há teste que injeta uma chave WireGuard em log e exige que o payload final não a contenha.
@@ -169,18 +169,18 @@ $messages += [ordered]@{
     description = @"
 **Servidor (Debian/Ubuntu)** — ``server/provisioning/install-server.sh`` idempotente: instala wireguard/nftables, habilita ``ip_forward``, aplica o ruleset, registra units systemd e prepara ``/etc/fio``.
 
-**Provisionamento individual** — ``fio-server init``, ``peer add`` (gera par de chaves Curve25519, aloca IP e emite o ``.conf`` do amigo), ``peer list``, ``peer revoke`` (mantém histórico e sai do render), ``render`` (``wg0.conf`` + ``nftables.conf`` + ``peers.nft``), ``check``, ``health``. Ninguém compartilha a mesma chave privada; nada de proxy aberto na internet.
+**Provisionamento individual** — ``desjanjador-server init``, ``peer add`` (gera par de chaves Curve25519, aloca IP e emite o ``.conf`` do amigo), ``peer list``, ``peer revoke`` (mantém histórico e sai do render), ``render`` (``wg0.conf`` + ``nftables.conf`` + ``peers.nft``), ``check``, ``health``. Ninguém compartilha a mesma chave privada; nada de proxy aberto na internet.
 
 **Firewall** — ``policy drop`` no input e no forward; libera apenas SSH (rate limit) e a porta UDP do WireGuard; forward só ``wg0 → wan`` com masquerade; contadores nomeados por peer; bloqueio de bogons e do acesso do túnel à rede do próprio servidor.
 
-**Instalador** — Inno Setup 6: admin obrigatório, LZMA2/ultra64, instala o serviço (``FioService.exe --install-service``), opção "iniciar com o Windows", desinstalação remove serviço + ``%ProgramData%\Fio`` + ``%LOCALAPPDATA%\Fio``. **Não** pede para desativar Defender/Secure Boot.
+**Instalador** — Inno Setup 6: admin obrigatório, LZMA2/ultra64, instala o serviço (``desjanjador-service.exe --install-service``), opção "iniciar com o Windows", desinstalação remove serviço + ``%ProgramData%\desjanjador`` + ``%LOCALAPPDATA%\desjanjador``. **Não** pede para desativar Defender/Secure Boot.
 
 **Pipelines** — ``ci.yml`` (fmt, clippy -D warnings, test, selftest do serviço em modo mock, build e tamanho dos binários) · ``security.yml`` (audit, deny, varredura de segredos) · ``release.yml`` (testa, builda, empacota ZIP, compila o instalador, gera manifesto com SHA-256, publica release e **comita o manifesto no main**) · ``benchmark.yml`` (métricas reais, sem números inventados).
 
-**Como o amigo instala** — baixa ``Fio-Setup-x64.exe`` → executa → importa o ``.conf`` individual → Conectar. Sem Node, sem WireGuard GUI, sem Proton VPN.
+**Como o amigo instala** — baixa ``Desjanjador-Setup-x64.exe`` → executa → importa o ``.conf`` individual → Conectar. Sem Node, sem WireGuard GUI, sem Proton VPN.
 "@
     fields = @(
-        @{ name = 'Uso local (PoC sem admin)'; value = '``$env:FIO_DATA_DIR=$PWD\.fio-test`` + ``FioService.exe --selftest --engine mock --dry-run`` — ciclo completo connect/disconnect pelo pipe real com motor simulado'; inline = $false },
+        @{ name = 'Uso local (PoC sem admin)'; value = '``$env:DESJANJADOR_DATA_DIR=$PWD\.fio-test`` + ``desjanjador-service.exe --selftest --engine mock --dry-run`` — ciclo completo connect/disconnect pelo pipe real com motor simulado'; inline = $false },
         @{ name = 'wireguard.dll'; value = 'não versionada (licença do projeto WireGuard). ``scripts/fetch-wireguard.ps1`` baixa o MSI oficial, extrai sem elevação e registra o SHA-256 para a config'; inline = $false }
     )
 }
@@ -253,7 +253,7 @@ foreach ($m in $messages) {
     if ($desc.Length -gt 4000) { $desc = $desc.Substring(0, 3990) + '…' }
 
     $payload = [ordered]@{
-        username = 'fio · build report'
+        username = 'desjanjador · build report'
         embeds   = @(
             [ordered]@{
                 title       = $m.title

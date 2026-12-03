@@ -1,4 +1,4 @@
-# Performance — Fio v0.1.0
+# Performance — desjanjador v0.1.0
 
 Metas são metas. Números abaixo são **medidos** com `scripts/bench.ps1` na máquina de
 desenvolvimento (Windows 11 x64) e reproduzidos no CI quando aplicável. Onde não há medição,
@@ -8,7 +8,7 @@ está escrito "não medido" — em vez de número inventado.
 
 | Métrica | Meta | Observação |
 | --- | --- | --- |
-| RAM da interface (`Fio.exe`) | ≤ 10 MB de working set em repouso | sem WebView/runtime |
+| RAM da interface (`desjanjador.exe`) | ≤ 10 MB de working set em repouso | sem WebView/runtime |
 | RAM dos processos (UI + serviço) | ≤ 25 MB agregado | motor simulado; com WireGuardNT soma-se o driver |
 | CPU em repouso | ≤ 0,1 % | amostragem de status a cada 1,5 s, sem animação |
 | Overhead local de rede | ≤ 2 ms p95 | exclui a rota externa |
@@ -23,7 +23,7 @@ Metas de memória citam **working set do processo**; memória de kernel e do dri
 
 ```powershell
 cargo build --release --workspace
-$env:FIO_DATA_DIR="$PWD\.bench-data"          # isola config/estado/logs
+$env:DESJANJADOR_DATA_DIR="$PWD\.bench-data"          # isola config/estado/logs
 ./scripts/bench.ps1 -Runs 5 -Out reports/bench.json -RelayHost 203.0.113.10
 ```
 
@@ -36,7 +36,7 @@ O script mede, sem inventar:
 3. RTT e perda por ICMP até um host de referência (e opcionalmente até o relay);
 4. grava tudo em JSON com a identificação da máquina.
 
-Para a UI: `Fio.exe --bench-startup` mede criação de janela + primeiro paint.
+Para a UI: `desjanjador.exe --bench-startup` mede criação de janela + primeiro paint.
 Para o motor real: com `wireguard.dll` presente e perfil válido, compare `iperf3 -u -b 50M`
 direto versus pelo túnel; o diferencial é o handshake, não o throughput agregado.
 
@@ -61,14 +61,14 @@ Máquina de desenvolvimento: Windows 11 (build 26200), x86_64, AMD/Intel desktop
 
 | Métrica | Valor medido | Meta | Status |
 | --- | --- | --- | --- |
-| Tamanho `Fio.exe` | **2,30 MB** | ≤ 5 MB | ✅ |
-| Tamanho `FioService.exe` | **2,89 MB** | — | ✅ |
-| Tamanho `fio-server.exe` | **2,16 MB** | — | ✅ |
+| Tamanho `desjanjador.exe` | **2,30 MB** | ≤ 5 MB | ✅ |
+| Tamanho `desjanjador-service.exe` | **2,89 MB** | — | ✅ |
+| Tamanho `desjanjador-server.exe` | **2,16 MB** | — | ✅ |
 | `--selftest` p95 (release, mock, inclui spawn do processo) | **103 ms** | ≤ 3 s | ✅ |
 | Working set do serviço (pico, mock) | **11,1 MB** | ≤ 25 MB agregado | ✅ (sozinho) |
-| Working set `Fio.exe` em repouso | **19,5 MB** | ≤ 10 MB | ❌ **meta não atingida** |
-| Memória **privada** `Fio.exe` | **3,6 MB** | — | ✅ (o resto é working set compartilhado) |
-| Memória **privada** `FioService.exe` | **1,1 MB** | — | ✅ |
+| Working set `desjanjador.exe` em repouso | **19,5 MB** | ≤ 10 MB | ❌ **meta não atingida** |
+| Memória **privada** `desjanjador.exe` | **3,6 MB** | — | ✅ (o resto é working set compartilhado) |
+| Memória **privada** `desjanjador-service.exe` | **1,1 MB** | — | ✅ |
 | Startup da UI (`--bench-startup`, release) | **46 ms** | — | ✅ |
 | RTT ICMP de referência (1.1.1.1) | 3,5 ms médio / 14 ms p95 / 0 % perda | — | referência |
 | RTT até o bare metal | **não medido** | — | depende do servidor |
@@ -102,7 +102,7 @@ Leitura honesta dos números:
 
 ## 5. Latência do relay: o limite físico
 
-Nenhuma otimização de software encurta distância. O Fio reduz overhead local e evita
+Nenhuma otimização de software encurta distância. O desjanjador reduz overhead local e evita
 reprocessamento (sem proxy em userland, sem TUN duplo), mas o RTT final é:
 
 ```
@@ -110,7 +110,7 @@ RTT_total ≈ RTT(cliente → relay) + RTT(relay → destino)
 ```
 
 Se o bare metal está a 200–300 ms e o caminho direto até o destino é menor, **o relay piora**
-a latência. O Fio é útil quando a rota direta está bloqueada, degradada ou não existe — não
+a latência. O desjanjador é útil quando a rota direta está bloqueada, degradada ou não existe — não
 quando ela é boa. Isso está declarado no README e na interface ("RTT" é sempre até o
 **servidor**, nunca até o Discord).
 

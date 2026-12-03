@@ -588,7 +588,7 @@ mod tests {
         let status = EngineStatus {
             kind: crate::engine::EngineKind::Mock,
             up: true,
-            adapter: Some("Fio".into()),
+            adapter: Some("desjanjador".into()),
             last_handshake_unix: Some(fio_core::events::now_unix()),
             tx_bytes: 100,
             rx_bytes: 200,
@@ -614,7 +614,7 @@ mod tests {
     #[test]
     fn collect_extended_nao_panica_com_fake() {
         let os = crate::policy::FakeRouteOs::new();
-        os.add_interface("Fio", 700);
+        os.add_interface("desjanjador", 700);
         let status = EngineStatus {
             kind: crate::engine::EngineKind::Mock,
             up: false,

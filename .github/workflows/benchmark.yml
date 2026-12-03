@@ -32,8 +32,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path reports | Out-Null
-          $env:FIO_DATA_DIR = Join-Path $env:RUNNER_TEMP "fio-bench"
-          New-Item -ItemType Directory -Force -Path $env:FIO_DATA_DIR | Out-Null
+          $env:DESJANJADOR_DATA_DIR = Join-Path $env:RUNNER_TEMP "desjanjador-bench"
+          New-Item -ItemType Directory -Force -Path $env:DESJANJADOR_DATA_DIR | Out-Null
           ./scripts/bench.ps1 -Runs ${{ github.event.inputs.runs }} -Out reports/bench-windows.json
       - uses: actions/upload-artifact@v4
         with:
@@ -44,7 +44,7 @@ jobs:
         shell: pwsh
         run: |
           $r = Get-Content reports/bench-windows.json -Raw | ConvertFrom-Json
-          "### Benchmark Fio" >> $env:GITHUB_STEP_SUMMARY
+          "### Benchmark desjanjador" >> $env:GITHUB_STEP_SUMMARY
           "| Métrica | Valor | Meta |" >> $env:GITHUB_STEP_SUMMARY
           "| --- | --- | --- |" >> $env:GITHUB_STEP_SUMMARY
           foreach ($m in $r.metrics) {

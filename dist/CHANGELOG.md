@@ -1,6 +1,26 @@
-# Changelog — Fio
+# Changelog — desjanjador
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
+
+## [0.2.0] — 2026-12-03
+
+### Alterado
+
+- **Nome do produto: desjanjador.** Binários `desjanjador.exe`, `desjanjador-service.exe`,
+  `desjanjador-server.exe`; serviço `DesjanjadorService`; pipe `\\.\pipe\desjanjador-service-v1`;
+  dados em `%ProgramData%\desjanjador` e `%LOCALAPPDATA%\desjanjador`; instalador
+  `Desjanjador-Setup-x64.exe`. Os crates internos do workspace continuam com o prefixo
+  histórico `fio-*` (nenhuma mudança de runtime ou de arquitetura).
+- Versão 0.2.0 para forçar a atualização de quem instalou a 0.1.0 — o bloqueio de uso até
+  atualizar é o comportamento esperado e foi exercitado.
+
+### Adicionado
+
+- **Telemetria automática de erro** (com opt-out): falha de conexão, rollback incompleto,
+  reconexão esgotada e falha de atualização geram relatório `Error`/`Update` sanitizado para
+  o webhook do projeto, com campo `erro_code`, limite de 1 relatório a cada 5 minutos e fila
+  local quando não há rede. Controlado por `[telemetry] send_on_error` e `send_on_update`.
+- Testes unitários e `--selftest` rodam com telemetria desligada (CI nunca envia relatório).
 
 ## [0.1.0] — 2026-12-03
 
@@ -56,4 +76,3 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   `FakeRouteOs` + `NoopPolicy`); antes poderia mexer na tabela de rotas do usuário.
 - **`FioError::Network`**: falha de HTTP deixou de ser reportada como falha de IPC.
 - UI: contraste do estado desconectado e aviso que ficava cortado sob o banner de atualização.
-

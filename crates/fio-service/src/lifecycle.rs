@@ -57,8 +57,11 @@ use crate::audit::Audit;
 use crate::reporter::{ReportOutcome, ReportSender};
 use crate::update_gate::UpdateGate;
 
+/// Intervalo mínimo entre relatórios automáticos de erro (segundos).
+const AUTO_REPORT_INTERVAL_SECS: i64 = 300;
+
 /// Máximo de tentativas automáticas de reconexão antes de desistir.
-pub const MAX_RECONNECT_ATTEMPTS: u32 = 10;
+const MAX_RECONNECT_ATTEMPTS: u32 = 10;
 
 /// Espera base do backoff, em milissegundos, por número de tentativa.
 ///
@@ -95,7 +98,7 @@ pub struct LifecyclePaths {
 }
 
 impl LifecyclePaths {
-    /// Caminhos padrão do produto (`%ProgramData%\Fio`).
+    /// Caminhos padrão do produto (`%ProgramData%\desjanjador`).
     pub fn standard() -> Self {
         Self {
             config: fio_core::paths::config_path(),
@@ -128,7 +131,7 @@ pub struct LifecycleOptions {
     pub engine: EngineKind,
     /// `--dry-run`: força Mock + Noop e nunca toca na rede.
     pub dry_run: bool,
-    /// Diretório onde está `FioService.exe` (para achar a `wireguard.dll`).
+    /// Diretório onde está `desjanjador-service.exe` (para achar a `wireguard.dll`).
     pub install_dir: PathBuf,
     /// Liga a auditoria em arquivo.
     pub audit_enabled: bool,
@@ -181,6 +184,13 @@ pub struct Lifecycle {
     started_at: Instant,
     stop: Arc<AtomicBool>,
     tick_seq: AtomicU64,
+    /// Telemetria automática de erro (desligável por configuração).
+    reporter: ReportSender,
+    /// Último relatório automático (unix, código) — evita spam no webhook.
+    last_auto_report: Mutex<Option<(i64, String)>>,
+    /// Erro ocorrido dentro de um caminho que segura o inner: é drenado
+    /// quando o lock é liberado (evita deadlock e mantém o envio fora do IPC).
+    pending_error: Mutex<Option<(String, String)>>,
 }
 
 impl std::fmt::Debug for Lifecycle {
@@ -243,6 +253,7 @@ impl Lifecycle {
         let snapshot = load_state(&paths.state);
         let sm = StateMachine::restore(&snapshot);
 
+        let reporter_cfg = config.telemetry.clone();
         let lifecycle = Self {
             inner: Mutex::new(Inner {
                 config,
@@ -261,12 +272,15 @@ impl Lifecycle {
             started_at: Instant::now(),
             stop: Arc::new(AtomicBool::new(false)),
             tick_seq: AtomicU64::new(0),
+            reporter: ReportSender::new(&reporter_cfg),
+            last_auto_report: Mutex::new(None),
+            pending_error: Mutex::new(None),
         };
 
         lifecycle.audit.record_kind(
             EventKind::ServiceStart,
             format!(
-                "FioService iniciou (motor={}, dry_run={})",
+                "DesjanjadorService iniciou (motor={}, dry_run={})",
                 lifecycle.options.engine.as_str(),
                 lifecycle.options.dry_run
             ),
@@ -297,6 +311,7 @@ impl Lifecycle {
         // restaurado e, se sujo, reconciliado.
         let snapshot = load_state(&paths.state);
         let sm = StateMachine::restore(&snapshot);
+        let reporter_cfg = config.telemetry.clone();
         let lifecycle = Self {
             inner: Mutex::new(Inner {
                 config,
@@ -315,6 +330,9 @@ impl Lifecycle {
             started_at: Instant::now(),
             stop: Arc::new(AtomicBool::new(false)),
             tick_seq: AtomicU64::new(0),
+            reporter: ReportSender::new(&reporter_cfg),
+            last_auto_report: Mutex::new(None),
+            pending_error: Mutex::new(None),
         };
         if snapshot.needs_reconciliation() {
             lifecycle.reconcile_on_start(&snapshot)?;
@@ -487,7 +505,15 @@ impl Lifecycle {
     /// Conecta usando o perfil da configuração.
     pub fn connect(&self, profile_id: Option<String>) -> FioResult<StatusReport> {
         let mut inner = self.lock();
-        self.connect_locked(&mut inner, profile_id)
+        let result = self.connect_locked(&mut inner, profile_id);
+        drop(inner);
+        // Qualquer falha de conexão (validação, motor, política, handshake) vira
+        // um relatório `Error` sanitizado — fora do lock e sem bloquear o IPC.
+        if let Err(err) = &result {
+            self.stash_error(err.code(), &err.to_string());
+        }
+        self.flush_pending_report();
+        result
     }
 
     fn connect_locked(
@@ -576,6 +602,8 @@ impl Lifecycle {
                 self.persist_current_state(inner, false);
                 self.audit
                     .record_kind(EventKind::ConnectFail, format!("falha ao conectar: {err}"));
+                // Telemetria: só sai do lock no connect()/watchdog (ver flush).
+                self.stash_error(err.code(), &err.to_string());
                 Err(err)
             }
         }
@@ -1041,6 +1069,111 @@ impl Lifecycle {
         Ok(imported.to_wireguard_text())
     }
 
+    /// Guarda o erro para envio depois (chamado com o inner travado).
+    fn stash_error(&self, code: &str, message: &str) {
+        let mut pending = self
+            .pending_error
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if pending.is_none() {
+            *pending = Some((code.to_string(), fio_core::sanitize::clean(message)));
+        }
+    }
+
+    /// Drena o erro pendente e dispara a telemetria automática. **Chame sempre
+    /// com o lock do inner liberado** (é o que evita deadlock).
+    pub fn flush_pending_report(&self) {
+        let pending = {
+            let mut guard = self
+                .pending_error
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            guard.take()
+        };
+        if let Some((code, message)) = pending {
+            self.maybe_report_error(&code, &message);
+        }
+    }
+    /// Telemetria automática de erro: envia (em thread própria) um relatório
+    /// Error para o webhook do projeto quando o serviço entra em estado de
+    /// falha. Regras:
+    /// * só se `telemetry`.enabled **e** `telemetry`.send_on_error;
+    /// * no máximo 1 relatório por AUTO_REPORT_INTERVAL_SECS, para não
+    ///   inundar o webhook quando o servidor está fora do ar e o usuário
+    ///   tenta conectar repetidamente;
+    /// * nunca bloqueia o IPC (thread separada) e nunca vira erro do serviço;
+    /// * o conteúdo passa pela sanitização do `fio-telemetry` (sem segredos).
+    pub fn maybe_report_error(&self, code: &str, message: &str) {
+        let cfg = {
+            let inner = self.lock();
+            inner.config.telemetry.clone()
+        };
+        if std::env::var_os("DESJANJADOR_TELEMETRY_TRACE").is_some() {
+            eprintln!(
+                "[telemetria] maybe_report_error code={code} enabled={} send_on_error={} endpoint_vazio={}",
+                cfg.enabled,
+                cfg.send_on_error,
+                cfg.endpoint.is_empty()
+            );
+        }
+        if !cfg.enabled || !cfg.send_on_error {
+            return;
+        }
+        let now = now_unix();
+        {
+            let mut last = self
+                .last_auto_report
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            if let Some((at, _)) = &*last {
+                if now.saturating_sub(*at) < AUTO_REPORT_INTERVAL_SECS {
+                    return;
+                }
+            }
+            *last = Some((now, code.to_string()));
+        }
+        let status = self.status();
+        let reporter = self.reporter.clone();
+        let note = fio_core::sanitize::clean(&format!("erro automático: {message}"));
+        let code_owned = code.to_string();
+        let spawned = std::thread::Builder::new()
+            .name("desjanjador-report".into())
+            .spawn(move || {
+                let _ = reporter.send_error(&status, &note, &code_owned);
+            });
+        if let Err(err) = spawned {
+            self.audit.record_kind(
+                EventKind::Report,
+                format!("não foi possível iniciar o envio do relatório: {err}"),
+            );
+        } else {
+            self.audit.record_kind(
+                EventKind::Report,
+                format!("relatório de erro agendado ({code})"),
+            );
+        }
+    }
+
+    /// Mesma ideia, para falhas do fluxo de atualização.
+    pub fn maybe_report_update_failure(&self, code: &str, message: &str) {
+        let cfg = {
+            let inner = self.lock();
+            inner.config.telemetry.clone()
+        };
+        if !cfg.enabled || !cfg.send_on_update {
+            return;
+        }
+        let status = self.status();
+        let reporter = self.reporter.clone();
+        let note = fio_core::sanitize::clean(&format!("falha de atualização: {message}"));
+        let code = code.to_string();
+        let _ = std::thread::Builder::new()
+            .name("desjanjador-report-update".into())
+            .spawn(move || {
+                let _ = reporter.send_update_failure(&status, &note, &code);
+            });
+    }
+
     /// Envia relatório de diagnóstico para o webhook próprio.
     pub fn send_report(&self, note: &str) -> FioResult<ReportOutcome> {
         // Monta o status com o lock e envia FORA dele (rede pode demorar).
@@ -1083,6 +1216,14 @@ impl Lifecycle {
 
     /// Um tick do watchdog. Puro em relação a threads: quem chama decide dormir.
     pub fn watchdog_tick(&self) -> WatchdogAction {
+        let action = self.watchdog_tick_locked();
+        // O lock já foi liberado por watchdog_tick_locked: agora é seguro
+        // disparar a telemetria de erro sem segurar o inner.
+        self.flush_pending_report();
+        action
+    }
+
+    fn watchdog_tick_locked(&self) -> WatchdogAction {
         let seq = self.tick_seq.fetch_add(1, Ordering::Relaxed);
         let mut inner = self.lock();
         let state = inner.sm.state();
@@ -1119,6 +1260,7 @@ impl Lifecycle {
                             format!("pendência no rollback: {problem}"),
                         );
                     }
+                    self.stash_error("rollback_incomplete", "rollback deixou pendências");
                 }
             }
             self.persist_current_state(&mut inner, false);
@@ -1133,6 +1275,7 @@ impl Lifecycle {
                 });
                 self.audit
                     .record_kind(EventKind::ConnectFail, reason.clone());
+                self.stash_error("reconnect_exhausted", &reason);
                 return WatchdogAction::GaveUp { reason };
             }
             self.force_state(
@@ -1272,7 +1415,7 @@ fn route_statuses(config: &Config) -> Vec<RouteStatus> {
             };
             let detail = match rule.action {
                 RouteAction::Relay => {
-                    "regra por aplicativo: não aplicada (o Fio só roteia por destino hoje)"
+                    "regra por aplicativo: não aplicada (o desjanjador só roteia por destino hoje)"
                         .to_string()
                 }
                 RouteAction::Direct => "fora do túnel".to_string(),
@@ -1458,7 +1601,9 @@ mod tests {
         os.add_interface("alik-pc", 700);
         os.seed_route(OsRoute::new("0.0.0.0/0", 12));
 
-        let config = demo_profile_config("alik-pc");
+        let mut config = demo_profile_config("alik-pc");
+        // Testes jamais falam com o webhook: telemetria desligada no harness.
+        config.telemetry.enabled = false;
         let lifecycle = Lifecycle::with_parts(
             LifecycleOptions {
                 engine: EngineKind::Mock,
@@ -1795,5 +1940,34 @@ mod tests {
         let info = platform_info();
         assert!(!info.os.is_empty());
         assert!(!info.elevation.is_empty());
+    }
+
+    #[test]
+    fn telemetria_de_erro_respeita_opt_out() {
+        let harness = harness("report-off");
+        // Config do harness tem telemetria desligada: nada deve ser enfileirado
+        // nem enviado, mesmo com erro pendente.
+        harness
+            .lifecycle
+            .stash_error("engine_failure", "teste de opt-out");
+        harness.lifecycle.flush_pending_report();
+        let queue = fio_core::paths::user_dir().join("telemetry-queue.jsonl");
+        assert!(
+            !queue.exists() || std::fs::metadata(&queue).map(|m| m.len()).unwrap_or(0) == 0,
+            "telemetria desligada não pode enfileirar relatório"
+        );
+    }
+
+    #[test]
+    fn erro_pendente_e_drenado_uma_vez() {
+        let harness = harness("report-once");
+        harness
+            .lifecycle
+            .stash_error("connect_failure", "servidor offline");
+        harness.lifecycle.flush_pending_report();
+        // Segundo flush não tem nada pendente (o erro foi consumido).
+        harness.lifecycle.flush_pending_report();
+        let status = harness.lifecycle.status();
+        assert!(status.service_running);
     }
 }

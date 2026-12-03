@@ -162,7 +162,7 @@ pub fn preview_diagnostics(status: &StatusReport) -> DiagnosticsReport {
         generated_unix: 0,
         status: status.clone(),
         checks: vec![
-            check("service", "Serviço do Fio", true, "respondendo"),
+            check("service", "Serviço do desjanjador", true, "respondendo"),
             check("pipe", "Canal IPC", true, "acl do usuário ok"),
             check("config", "Configuração", true, "config.toml válido"),
             check("profile", "Perfil importado", true, "alik-pc"),

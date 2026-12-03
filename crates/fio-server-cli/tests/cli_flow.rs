@@ -63,7 +63,7 @@ fn init_cria_arquivos_e_nao_vaza_chave_privada_no_toml() {
         "a chave privada nunca pode aparecer no server.toml"
     );
     assert!(!toml_text.contains("PrivateKey"));
-    assert!(toml_text.contains("# Fio — configuração do servidor"));
+    assert!(toml_text.contains("# desjanjador — configuração do servidor"));
 
     // A chave pública gravada é derivada da privada.
     let config = load_config(dir);

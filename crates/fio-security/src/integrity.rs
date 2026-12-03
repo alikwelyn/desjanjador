@@ -14,7 +14,7 @@
 //!   isso que o motor WireGuard exige `dll_sha256` e recusa hash ausente.
 //! * O SHA-256 aqui detecta corrupção e troca de arquivo, não um adversário
 //!   que controle o disco: se ele puder trocar a DLL, também pode trocar o
-//!   `FioService.exe`.
+//!   `desjanjador-service.exe`.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -210,7 +210,9 @@ mod tests {
 
     #[test]
     fn local_confiavel_conhecido() {
-        assert!(is_trusted_location(r"C:\Program Files\Fio\FioService.exe"));
+        assert!(is_trusted_location(
+            r"C:\Program Files\desjanjador\desjanjador-service.exe"
+        ));
         assert!(is_trusted_location(r"C:\Windows\System32\wireguard.dll"));
         assert!(!is_trusted_location(
             r"C:\Users\Public\Downloads\wireguard.dll"

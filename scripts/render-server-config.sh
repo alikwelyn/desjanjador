@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Fio — regera e aplica a configuração do servidor em um passo
+# desjanjador — regera e aplica a configuração do servidor em um passo
 # =============================================================================
 # Faz o ciclo completo depois de adicionar/revogar um amigo:
 #
-#   1. valida a configuração        (fio-server check)
-#   2. renderiza os artefatos       (fio-server render)
+#   1. valida a configuração        (desjanjador-server check)
+#   2. renderiza os artefatos       (desjanjador-server render)
 #   3. instala o wg0.conf em /etc/wireguard com permissão 0600
 #   4. aplica o firewall            (nft -f /etc/fio/nftables.conf)
 #   5. recarrega os peers no wg     (wg syncconf, SEM derrubar o túnel)
@@ -31,7 +31,7 @@ WG_DIR="/etc/wireguard"
 IFACE_OVERRIDE=""
 RELOAD=1
 DRY_RUN=0
-FIO_SERVER="${FIO_SERVER_BIN:-$(command -v fio-server || echo /usr/local/bin/fio-server)}"
+FIO_SERVER="${FIO_SERVER_BIN:-$(command -v desjanjador-server || echo /usr/local/bin/desjanjador-server)}"
 
 log()  { printf '[fio-render] %s\n' "$*"; }
 warn() { printf '[fio-render] aviso: %s\n' "$*" >&2; }
@@ -59,7 +59,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-[[ -x "$FIO_SERVER" ]] || die "fio-server não encontrado em '$FIO_SERVER' (use FIO_SERVER_BIN=...)"
+[[ -x "$FIO_SERVER" ]] || die "desjanjador-server não encontrado em '$FIO_SERVER' (use FIO_SERVER_BIN=...)"
 [[ -f "$FIO_DIR/server.toml" ]] || die "$FIO_DIR/server.toml não existe; rode install-server.sh primeiro"
 
 # Interface: a do server.toml manda, salvo --iface explícito.
@@ -78,7 +78,7 @@ log "configuração: $FIO_DIR"
 log "interface   : $IFACE"
 
 # --- 1) validação -----------------------------------------------------------
-log "1/6 validando (fio-server check)"
+log "1/6 validando (desjanjador-server check)"
 if ! "$FIO_SERVER" check --dir "$FIO_DIR"; then
     die "a validação falhou; nada foi aplicado (corrija os problemas acima)"
 fi
@@ -89,7 +89,7 @@ if [[ $DRY_RUN -eq 1 ]]; then
 fi
 
 # --- 2) render --------------------------------------------------------------
-log "2/6 renderizando (fio-server render)"
+log "2/6 renderizando (desjanjador-server render)"
 "$FIO_SERVER" render --dir "$FIO_DIR" >/dev/null
 GENERATED="$FIO_DIR/${IFACE}.conf"
 [[ -f "$GENERATED" ]] || die "render não gerou $GENERATED"

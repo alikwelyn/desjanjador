@@ -5,8 +5,8 @@
 //! de máquina, `CRYPTPROTECT_LOCAL_MACHINE` (qualquer serviço da máquina
 //! desprotege; qualquer *outra* máquina não).
 //!
-//! Entropia padrão fixa `b"fio-v1"`: amarra o blob ao Fio. Não é segredo (está
-//! no binário) — é separação de domínio, para que um blob do Fio não seja
+//! Entropia padrão fixa `b"fio-v1"`: amarra o blob ao desjanjador. Não é segredo (está
+//! no binário) — é separação de domínio, para que um blob do desjanjador não seja
 //! aceito por outro produto que use DPAPI no mesmo perfil.
 //!
 //! ## Limitações reais
@@ -22,7 +22,7 @@ use zeroize::Zeroizing;
 
 use fio_core::{FioError, FioResult};
 
-/// Entropia padrão do Fio (separação de domínio, não segredo).
+/// Entropia padrão do desjanjador (separação de domínio, não segredo).
 pub const DEFAULT_ENTROPY: &[u8] = b"fio-v1";
 
 /// Escopo de proteção da DPAPI.

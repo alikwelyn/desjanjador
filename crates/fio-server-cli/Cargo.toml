@@ -6,10 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Fio — provisionamento de peers, revogação e diagnóstico do bare metal"
+description = "desjanjador — provisionamento de peers, revogação e diagnóstico do bare metal"
 
 [[bin]]
-name = "fio-server"
+name = "desjanjador-server"
 path = "src/main.rs"
 
 [lib]
@@ -40,7 +40,7 @@ semver = { workspace = true }
 #   um preenchimento criptográfico de buffer.
 # `zeroize`: apaga chaves privadas da memória após o uso (mesma crate do
 #   `fio-core`, já no workspace).
-# `clap_complete`: `fio-server completions` (geração de scripts de shell).
+# `clap_complete`: `desjanjador-server completions` (geração de scripts de shell).
 x25519-dalek = { version = "3", features = ["static_secrets"] }
 getrandom = "0.2"
 zeroize = { workspace = true }

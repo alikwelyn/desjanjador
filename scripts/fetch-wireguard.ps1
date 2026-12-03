@@ -60,7 +60,7 @@ kind = "wireguard"
 dll_path = "wireguard.dll"
 dll_sha256 = "$hash"
 
-Nota: o Fio carrega a DLL apenas do diretório de instalação (ou caminho
+Nota: o desjanjador carrega a DLL apenas do diretório de instalação (ou caminho
 absoluto explícito), com verificação de SHA-256 antes de chamar qualquer
 função. Nenhuma modificação é feita no driver ou no cliente oficial.
 "@ | Set-Content -Path (Join-Path $OutDir 'wireguard.dll.txt') -Encoding UTF8

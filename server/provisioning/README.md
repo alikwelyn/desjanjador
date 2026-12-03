@@ -1,14 +1,14 @@
-# Fio — provisionamento e operação do servidor
+# desjanjador — provisionamento e operação do servidor
 
 Este diretório tem tudo que roda no **bare metal Linux** (Debian 12 / Ubuntu 22.04
-ou 24.04) do dono do Fio: instalação, firewall, units systemd e coletor de
+ou 24.04) do dono do desjanjador: instalação, firewall, units systemd e coletor de
 métricas. Nada aqui é serviço de terceiro: é o seu servidor, com o seu WireGuard.
 
 ```
 server/
 ├── firewall/
 │   ├── nftables.conf            ruleset de referência, completo e comentado
-│   └── nftables.conf.tpl        template parametrizado usado por `fio-server render`
+│   └── nftables.conf.tpl        template parametrizado usado por `desjanjador-server render`
 ├── provisioning/
 │   ├── install-server.sh        instalador idempotente (e --uninstall)
 │   ├── fio-monitor.sh           coletor de métricas local (sem agente externo)
@@ -16,15 +16,15 @@ server/
 └── systemd/
     ├── fio-firewall.service     aplica /etc/fio/nftables.conf no boot
     ├── fio-wg.service           sobe/derruba a interface WireGuard
-    ├── fio-health.service       diagnóstico (`fio-server health --json`)
+    ├── fio-health.service       diagnóstico (`desjanjador-server health --json`)
     ├── fio-health.timer         a cada 5 min
     ├── fio-monitor.service      grava /var/lib/fio/metrics.json
     ├── fio-monitor.timer        a cada 1 min
     └── wg-quick@wg0.service.d/override.conf   (alternativa, opcional)
 ```
 
-O binário `fio-server` vive em `crates/fio-server-cli` e é instalado em
-`/usr/local/bin/fio-server` pelo `install-server.sh`.
+O binário `desjanjador-server` vive em `crates/fio-server-cli` e é instalado em
+`/usr/local/bin/desjanjador-server` pelo `install-server.sh`.
 
 ---
 
@@ -44,11 +44,11 @@ O que ele faz, em ordem (tudo idempotente — pode rodar de novo sem medo):
 2. instala `wireguard wireguard-tools nftables curl jq`;
 3. grava `/etc/sysctl.d/99-fio.conf` com `net.ipv4.ip_forward = 1`
    (e `net.ipv6.conf.all.forwarding = 1`) e aplica com `sysctl --system`;
-4. instala o binário (`--binary <arquivo>`, ou `fio-server` já no `PATH`, ou
+4. instala o binário (`--binary <arquivo>`, ou `desjanjador-server` já no `PATH`, ou
    compila com `cargo build --release -p fio-server-cli`);
 5. cria `/etc/fio` (0700) com `server.toml`, `server.key` (0600) e `peers.json`;
    se já existir configuração, **preserva** (use `--force` para regerar);
-6. valida com `fio-server check` e aborta se houver problema;
+6. valida com `desjanjador-server check` e aborta se houver problema;
 7. renderiza `wg0.conf`, `nftables.conf`, `peers.nft` e instala
    `/etc/wireguard/wg0.conf` com permissão 0600;
 8. aplica o firewall (`nft -f`);
@@ -59,13 +59,13 @@ Flags úteis:
 
 ```bash
 sudo ./scripts/install-server.sh --network 10.66.0.0/24 --interface wg0 --port 51820 \
-     --ssh-port 22 --wan auto --dir /etc/fio --binary ./dist/fio-server
+     --ssh-port 22 --wan auto --dir /etc/fio --binary ./dist/desjanjador-server
 sudo ./scripts/install-server.sh --no-monitor        # sem coletor de métricas
 sudo ./scripts/install-server.sh --uninstall         # remove, preserva /etc/fio
 sudo ./scripts/install-server.sh --uninstall --purge # remove tudo (apaga chaves!)
 ```
 
-> **Firewall com `policy drop`:** o ruleset do Fio derruba toda entrada não
+> **Firewall com `policy drop`:** o ruleset do desjanjador derruba toda entrada não
 > liberada. As únicas portas abertas são SSH (com rate limit 10/min), WireGuard
 > UDP e ICMP limitado. Se o servidor expõe outros serviços, edite
 > `/etc/fio/nftables.conf` (ou o `[firewall]` do `server.toml`) **antes** de
@@ -77,7 +77,7 @@ sudo ./scripts/install-server.sh --uninstall --purge # remove tudo (apaga chaves
 
 ```bash
 # 1) cria o peer, aloca o próximo IP e imprime o perfil
-sudo fio-server peer add --dir /etc/fio --name "Fulano-PC" \
+sudo desjanjador-server peer add --dir /etc/fio --name "Fulano-PC" \
      --note "notebook do Fulano" --out /tmp/Fulano-PC.conf
 
 # 2) aplica ao servidor (peer novo + firewall + wg sem derrubar o túnel)
@@ -95,15 +95,15 @@ IPs: o servidor fica no primeiro host da rede (`10.66.0.1`) e os amigos recebem
 `10.66.0.2`, `10.66.0.3`, … Para fixar um IP:
 
 ```bash
-sudo fio-server peer add --dir /etc/fio --name "Sala-PC" --address 10.66.0.42
+sudo desjanjador-server peer add --dir /etc/fio --name "Sala-PC" --address 10.66.0.42
 ```
 
 Conferir quem está cadastrado:
 
 ```bash
-sudo fio-server peer list --dir /etc/fio            # tabela
-sudo fio-server peer list --dir /etc/fio --all      # com os revogados
-sudo fio-server peer list --dir /etc/fio --json | jq .
+sudo desjanjador-server peer list --dir /etc/fio            # tabela
+sudo desjanjador-server peer list --dir /etc/fio --all      # com os revogados
+sudo desjanjador-server peer list --dir /etc/fio --json | jq .
 ```
 
 A coluna `HANDSHAKE` só aparece preenchida em Linux com o `wg` instalado (lê
@@ -114,7 +114,7 @@ A coluna `HANDSHAKE` só aparece preenchida em Linux com o `wg` instalado (lê
 ## 3. Revogar um amigo
 
 ```bash
-sudo fio-server peer revoke --dir /etc/fio --name "Fulano-PC"
+sudo desjanjador-server peer revoke --dir /etc/fio --name "Fulano-PC"
 sudo ./scripts/render-server-config.sh
 ```
 
@@ -129,7 +129,7 @@ sudo ./scripts/render-server-config.sh
 Verificação rápida de que o peer saiu do ar:
 
 ```bash
-sudo wg show wg0 latest-handshakes | grep "$(sudo fio-server peer list --dir /etc/fio --json | jq -r '.peers[0].public_key')"
+sudo wg show wg0 latest-handshakes | grep "$(sudo desjanjador-server peer list --dir /etc/fio --json | jq -r '.peers[0].public_key')"
 sudo nft list set inet fio peer_ips
 ```
 
@@ -142,23 +142,23 @@ clonado, cópia indevida de `/etc/fio`):
 
 ```bash
 sudo systemctl stop fio-wg
-sudo fio-server init --dir /etc/fio --force --endpoint <host:porta>   # nova chave
+sudo desjanjador-server init --dir /etc/fio --force --endpoint <host:porta>   # nova chave
 # todos os peers antigos continuam cadastrados, mas os perfis deles não valem mais
-sudo fio-server peer list --dir /etc/fio --all
+sudo desjanjador-server peer list --dir /etc/fio --all
 # recrie cada amigo (novo par de chaves) e reentregue os perfis:
-sudo fio-server peer add --dir /etc/fio --name "Fulano-PC-2" --out /tmp/Fulano-PC-2.conf
+sudo desjanjador-server peer add --dir /etc/fio --name "Fulano-PC-2" --out /tmp/Fulano-PC-2.conf
 sudo ./scripts/render-server-config.sh
 ```
 
 > `init --force` **zera o `peers.json`** (o `--force` recria o cadastro). Se você
 > quer preservar a lista, faça `cp /etc/fio/peers.json /root/peers.json.bak`
 > e depois recadastre os amigos com o mesmo IP (`--address`), conferindo com
-> `fio-server check`.
+> `desjanjador-server check`.
 
 **Situação B — só a chave de um amigo vazou:** revogue aquele peer e crie outro
 (seção 3 + 2). Mais simples e não afeta os demais.
 
-**Boa prática:** guarde `server.key` só no servidor; o `fio-server` nunca imprime
+**Boa prática:** guarde `server.key` só no servidor; o `desjanjador-server` nunca imprime
 essa chave. Backup de `/etc/fio` é backup de segredo — trate como tal (ou não
 faça backup e recrie os peers).
 
@@ -173,9 +173,9 @@ journalctl -u fio-firewall.service -n 30 --no-pager
 journalctl -u fio-health.service -n 40 --no-pager     # diagnóstico a cada 5 min
 journalctl -u fio-health.service --since "1 hour ago" | grep '"ok"'
 
-sudo fio-server check  --dir /etc/fio     # config consistente? (exit != 0 = problema)
-sudo fio-server health --dir /etc/fio     # texto legível
-sudo fio-server health --dir /etc/fio --json | jq '.ok, .wireguard, .network'
+sudo desjanjador-server check  --dir /etc/fio     # config consistente? (exit != 0 = problema)
+sudo desjanjador-server health --dir /etc/fio     # texto legível
+sudo desjanjador-server health --dir /etc/fio --json | jq '.ok, .wireguard, .network'
 
 sudo wg show wg0                 # CUIDADO: mostra a chave privada; evite em log
 sudo wg show wg0 latest-handshakes
@@ -213,9 +213,9 @@ ping -c 3 -M do -s 1372 10.66.0.1     # 1372 + 28 de IP/ICMP = 1400 (MTU 1420 - 
 
 ### Sobre o RTT — leia antes de culpar o app
 
-O Fio **não** cria um caminho: ele usa a rota física entre o seu PC e o servidor
+O desjanjador **não** cria um caminho: ele usa a rota física entre o seu PC e o servidor
 do dono. Se o servidor está em outro país, **200–300 ms de RTT é o esperado** —
-isso é a distância e o número de saltos, não o app. É por isso que o Fio é útil
+isso é a distância e o número de saltos, não o app. É por isso que o desjanjador é útil
 para *selecionar* tráfego (ex.: só o Discord), e não para "deixar tudo rápido".
 
 Como contextualizar um RTT alto:
@@ -260,7 +260,7 @@ mantendo os peers existentes.
 | Rota não aplicada no cliente | app precisa reiniciar a sessão após importar perfil |
 | Revogação não "pega" | faltou `render` + reload (`./scripts/render-server-config.sh`) |
 | `check` falha | leia a mensagem; os casos comuns são IP duplicado e chave pública trocada |
-| Disco cheio | `fio-server health` acusa; limpe `journalctl --vacuum-size=200M` |
+| Disco cheio | `desjanjador-server health` acusa; limpe `journalctl --vacuum-size=200M` |
 | SSH caiu depois do firewall | acesse pelo console da VPS e libere a porta em `/etc/fio/nftables.conf` |
 
 Mais detalhes de instalação do lado Windows: `docs/INSTALLATION.md`.

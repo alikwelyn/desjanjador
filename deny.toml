@@ -1,4 +1,4 @@
-# Política do cargo-deny — dependências do Fio.
+# Política do cargo-deny — dependências do desjanjador.
 #
 # Objetivo: nenhuma dependência copyleft forte no binário distribuído, nenhuma
 # dependência vulnerável conhecida e nenhuma licença desconhecida.

@@ -102,7 +102,7 @@ impl std::fmt::Debug for SecretStore {
 }
 
 impl SecretStore {
-    /// Caminho padrão do cofre (`%ProgramData%\Fio\secrets.dat`).
+    /// Caminho padrão do cofre (`%ProgramData%\desjanjador\secrets.dat`).
     pub fn default_path() -> PathBuf {
         fio_core::paths::secrets_path()
     }
@@ -144,7 +144,7 @@ impl SecretStore {
     }
 
     /// O caminho padrão fica em `%ProgramData%` e precisa de DACL endurecida
-    /// — exceto quando os dados estão isolados por `FIO_DATA_DIR` (testes/CI),
+    /// — exceto quando os dados estão isolados por `DESJANJADOR_DATA_DIR` (testes/CI),
     /// onde endurecer trancaria o próprio arquivo do processo de teste.
     fn path_requires_acl(path: &Path) -> bool {
         if !crate::permissions::auto_hardening_enabled() {
@@ -158,7 +158,7 @@ impl SecretStore {
         let raw = std::fs::read(&path)?;
         if raw.len() < MAGIC.len() || &raw[..MAGIC.len()] != MAGIC {
             return Err(FioError::Secret(format!(
-                "{} não é um cofre do Fio (header inválido)",
+                "{} não é um cofre do desjanjador (header inválido)",
                 path.display()
             )));
         }
@@ -274,7 +274,7 @@ impl SecretStore {
     /// Persiste de forma atômica e endurece a DACL.
     ///
     /// `acl_required` é verdadeiro apenas para o caminho de produção
-    /// (`%ProgramData%\Fio`); em diretórios de teste a falha de DACL vira
+    /// (`%ProgramData%\desjanjador`); em diretórios de teste a falha de DACL vira
     /// aviso, para não impedir o uso em ambiente não elevado.
     pub fn flush(&mut self) -> FioResult<()> {
         if !self.dirty && self.path.exists() {
@@ -314,7 +314,9 @@ impl SecretStore {
                 }
             }
         } else {
-            tracing::debug!("DACL de secrets.dat não endurecida (dados isolados por FIO_DATA_DIR)");
+            tracing::debug!(
+                "DACL de secrets.dat não endurecida (dados isolados por DESJANJADOR_DATA_DIR)"
+            );
         }
         self.dirty = false;
         Ok(())

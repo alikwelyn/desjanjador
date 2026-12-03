@@ -1,4 +1,4 @@
-//! Janela única do Fio: criação, `WndProc`, timers, interação e bandeja.
+//! Janela única do desjanjador: criação, `WndProc`, timers, interação e bandeja.
 //!
 //! A janela é owner-drawn (tudo pintado em GDI, com double buffering) e fala
 //! com o serviço por um cliente de IPC assíncrono ([`crate::ipc`]). Nada aqui
@@ -52,13 +52,13 @@ use crate::update_gate::{self, UpdateEvent, UpdateGate};
 use crate::view::{build, Action, View, ViewInput};
 
 /// Nome da classe de janela.
-pub const CLASS_NAME: &str = "FioMainWindow";
+pub const CLASS_NAME: &str = "DesjanjadorMainWindow";
 /// Identificador do timer de status (1,5 s).
 const TIMER_ID: usize = 1;
 /// Período do timer de atualização de status.
 const TICK_MS: u32 = 1_500;
 /// Mensagem própria: há eventos de IPC/atualização na fila.
-const WM_FIO_EVENT: u32 = WM_APP + 2;
+const WM_DESJANJADOR_EVENT: u32 = WM_APP + 2;
 
 /// Ponteiro do `App` guardado até o laço de mensagens terminar.
 ///
@@ -126,7 +126,7 @@ impl EventBus {
             // SAFETY: `hwnd` foi registrado por `attach` a partir de uma janela
             // viva. Se ela já morreu, `PostMessageW` simplesmente falha.
             unsafe {
-                PostMessageW(hwnd as HWND, WM_FIO_EVENT, 0, 0);
+                PostMessageW(hwnd as HWND, WM_DESJANJADOR_EVENT, 0, 0);
             }
         }
     }
@@ -481,7 +481,8 @@ impl App {
             }
             Response::Bye => {
                 self.status.service_running = false;
-                self.service_error = Some("O serviço do Fio encerrou a conexão".to_string());
+                self.service_error =
+                    Some("O serviço do desjanjador encerrou a conexão".to_string());
                 true
             }
             Response::Update(status) => {
@@ -576,7 +577,7 @@ impl App {
         match action {
             Action::Connect => {
                 if !self.gate.can_connect() {
-                    self.show_notice("Atualize o Fio antes de conectar.");
+                    self.show_notice("Atualize o desjanjador antes de conectar.");
                     return;
                 }
                 self.send(Request::Connect { profile_id: None });
@@ -614,7 +615,7 @@ impl App {
         vec![
             fio_core::ipc::DiagnosticCheck {
                 id: "service".to_string(),
-                label: "Serviço do Fio".to_string(),
+                label: "Serviço do desjanjador".to_string(),
                 ok: self.status.service_running,
                 detail: if self.status.service_running {
                     "respondendo".to_string()
@@ -1072,7 +1073,7 @@ fn pick_profile_file(owner: HWND) -> Option<std::path::PathBuf> {
     let filter: Vec<u16> = "Perfis WireGuard (*.conf)\0*.conf\0Todos os arquivos (*.*)\0*.*\0\0"
         .encode_utf16()
         .collect();
-    let title = wide("Importar perfil do Fio");
+    let title = wide("Importar perfil do desjanjador");
     let extension = wide("conf");
     let mut file_buffer = vec![0u16; 512];
     let mut dialog = OPENFILENAMEW {
@@ -1225,7 +1226,7 @@ unsafe extern "system" fn wndproc(
             app.on_key_down(wparam);
             0
         }
-        WM_FIO_EVENT => {
+        WM_DESJANJADOR_EVENT => {
             let events = app.bus.drain();
             let mut changed = false;
             for event in events {
@@ -1332,7 +1333,7 @@ pub fn run(debug_ipc: bool, bench: bool) -> i32 {
     }
     let bus = Arc::new(EventBus::new());
     let params = Box::new(CreateParams { bus, debug_ipc });
-    let title = wide("Fio");
+    let title = wide("desjanjador");
     // SAFETY: `params` é liberado no `WM_NCCREATE` (ou após falha de criação).
     let hwnd = unsafe {
         CreateWindowExW(
@@ -1434,7 +1435,7 @@ mod tests {
     #[test]
     fn mensagens_proprias_nao_colidem() {
         // Verificacao em tempo de compilacao: mensagem propria comeca em WM_APP.
-        const _: () = assert!(WM_FIO_EVENT >= WM_APP);
-        assert_ne!(WM_FIO_EVENT, tray::WM_TRAY);
+        const _: () = assert!(WM_DESJANJADOR_EVENT >= WM_APP);
+        assert_ne!(WM_DESJANJADOR_EVENT, tray::WM_TRAY);
     }
 }

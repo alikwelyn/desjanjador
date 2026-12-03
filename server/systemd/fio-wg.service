@@ -1,15 +1,15 @@
 [Unit]
 # =============================================================================
-# Fio — sobe a interface WireGuard do servidor
+# desjanjador — sobe a interface WireGuard do servidor
 # =============================================================================
 # Instalado por `server/provisioning/install-server.sh` em
 # /etc/systemd/system/fio-wg.service
 #
 # Por que uma unit própria em vez de `wg-quick@wg0.service`?
 #   - `wg-quick@wg0` espera o arquivo em /etc/wireguard/wg0.conf, enquanto o
-#     Fio renderiza os artefatos em /etc/fio (o install-server.sh copia);
+#     desjanjador renderiza os artefatos em /etc/fio (o install-server.sh copia);
 #   - queremos `RemainAfterExit` + `ExecStop` explícitos e ordenação com o
-#     firewall do Fio (fio-firewall.service) e com a unit de health;
+#     firewall do desjanjador (fio-firewall.service) e com a unit de health;
 #   - queremos que o serviço suba mesmo se a interface for renomeada por
 #     configuração (`server.toml` manda, a unit é gerada para a interface real).
 #
@@ -17,9 +17,9 @@
 # essa substituição automaticamente com base no server.toml).
 # =============================================================================
 
-Description=Fio WireGuard (interface wg0)
+Description=desjanjador WireGuard (interface wg0)
 Documentation=https://github.com/alikwelyn/desjanjador
-# O firewall do Fio precisa estar aplicado antes da interface subir.
+# O firewall do desjanjador precisa estar aplicado antes da interface subir.
 After=network-online.target fio-firewall.service
 Wants=network-online.target
 # `wg-quick` precisa do /etc/wireguard/wg0.conf já copiado pelo render.

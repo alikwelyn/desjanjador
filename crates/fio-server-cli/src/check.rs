@@ -1,4 +1,4 @@
-//! `fio-server check` — validação completa antes de aplicar qualquer coisa.
+//! `desjanjador-server check` — validação completa antes de aplicar qualquer coisa.
 //!
 //! A ideia é rodar isto **antes** de cada `nft -f`/`systemctl restart`:
 //! detecta chave trocada, IP duplicado, peer fora da rede, arquivos com
@@ -49,7 +49,7 @@ impl CheckReport {
     /// Texto para o terminal.
     pub fn to_text(&self) -> String {
         let mut out = String::new();
-        out.push_str("Fio — verificação do servidor\n");
+        out.push_str("desjanjador — verificação do servidor\n");
         out.push_str(&format!("  diretório : {}\n", self.dir));
         out.push_str(&format!("  interface : {}\n", self.interface));
         out.push_str(&format!("  rede      : {}\n", self.network));
@@ -141,7 +141,7 @@ pub fn run(dir: &Path) -> CliResult<CheckReport> {
             {
                 warnings.push(
                     "checagem de permissão de arquivos ignorada: no Windows as chaves \
-                     são protegidas pelo ACL de %ProgramData%\\Fio"
+                     são protegidas pelo ACL de %ProgramData%\\desjanjador"
                         .to_string(),
                 );
             }
@@ -205,8 +205,8 @@ pub fn run(dir: &Path) -> CliResult<CheckReport> {
         if let Ok(current) = semver::Version::parse(crate::VERSION) {
             if version > current {
                 warnings.push(format!(
-                    "o server.toml foi gerado pelo fio-server {version}, mais novo que \
-                     este binário ({current}); atualize o fio-server do servidor"
+                    "o server.toml foi gerado pelo desjanjador-server {version}, mais novo que \
+                     este binário ({current}); atualize o desjanjador-server do servidor"
                 ));
             }
         }
@@ -287,14 +287,14 @@ fn check_rendered_artifacts(
         false => warnings.push(format!(
             "{} está desatualizado em relação ao cadastro (o cabeçalho tem data e \
              checksum, então isso é esperado depois de qualquer render); rode \
-             `fio-server render --dir {}` de novo se quiser conferir",
+             `desjanjador-server render --dir {}` de novo se quiser conferir",
             wg_path.display(),
             paths.dir.display()
         )),
     }
 }
 
-/// Extrai a versão semver de `generator` (`fio-server 0.1.0` → `0.1.0`).
+/// Extrai a versão semver de `generator` (`desjanjador-server 0.1.0` → `0.1.0`).
 fn generator_version(generator: &str) -> Option<semver::Version> {
     generator
         .split_whitespace()
@@ -314,10 +314,13 @@ mod tests {
     #[test]
     fn extrai_versao_do_generator() {
         assert_eq!(
-            generator_version("fio-server 0.1.0").map(|v| v.to_string()),
+            generator_version("desjanjador-server 0.1.0").map(|v| v.to_string()),
             Some("0.1.0".to_string())
         );
-        assert_eq!(generator_version("fio-server").map(|v| v.to_string()), None);
+        assert_eq!(
+            generator_version("desjanjador-server").map(|v| v.to_string()),
+            None
+        );
         assert_eq!(generator_version("").map(|v| v.to_string()), None);
     }
 

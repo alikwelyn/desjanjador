@@ -27,7 +27,7 @@ use crate::util::{self, iso8601_utc, write_atomic};
 /// nome de arquivo no Windows).
 pub const MAX_PEER_NAME_LEN: usize = 64;
 
-/// Opções do `fio-server init`.
+/// Opções do `desjanjador-server init`.
 #[derive(Debug, Clone)]
 pub struct InitOptions {
     /// Diretório de configuração (`/etc/fio`).
@@ -235,7 +235,7 @@ pub fn sanitize_name(name: &str) -> CliResult<String> {
     Ok(trimmed.to_string())
 }
 
-/// Opções do `fio-server peer add`.
+/// Opções do `desjanjador-server peer add`.
 #[derive(Debug, Clone)]
 pub struct PeerAddOptions {
     /// Diretório de configuração.
@@ -516,7 +516,7 @@ pub fn peer_export(dir: &Path, name: &str, out: Option<&Path>) -> CliResult<Peer
     })
 }
 
-/// Opções do `fio-server render`.
+/// Opções do `desjanjador-server render`.
 #[derive(Debug, Clone)]
 pub struct RenderOptions {
     /// Diretório de configuração.
@@ -553,7 +553,7 @@ pub fn render(options: &RenderOptions) -> CliResult<RenderOutcome> {
     if !problems.is_empty() {
         return Err(CliError::usage(format!(
             "peers.json inválido, corrija antes de renderizar: {} \
-             (detalhes em `fio-server check --dir {}`)",
+             (detalhes em `desjanjador-server check --dir {}`)",
             problems.join("; "),
             options.dir.display()
         )));

@@ -527,7 +527,7 @@ mod tests {
 
     fn spec() -> EngineSpec {
         EngineSpec {
-            adapter_name: "Fio".into(),
+            adapter_name: "desjanjador".into(),
             private_key: vec![1u8; 32],
             address: "10.66.0.2/32".into(),
             dns: Some("10.66.0.1".into()),
@@ -547,7 +547,7 @@ mod tests {
         assert!(!engine.status().up);
         engine.start(&spec()).expect("start");
         assert!(engine.status().up);
-        assert_eq!(engine.status().adapter.as_deref(), Some("Fio"));
+        assert_eq!(engine.status().adapter.as_deref(), Some("desjanjador"));
         // O primeiro poll já entrega Started e o avanço do tick (handshake).
         let first = engine.poll_events();
         assert_eq!(first.first(), Some(&EngineEvent::Started));
@@ -656,7 +656,7 @@ mod tests {
 
     fn spec_error_case() -> EngineSpec {
         EngineSpec {
-            adapter_name: "Fio".into(),
+            adapter_name: "desjanjador".into(),
             private_key: vec![1u8; 32],
             address: "10.66.0.2/32".into(),
             dns: None,

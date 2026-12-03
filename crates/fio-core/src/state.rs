@@ -1,4 +1,4 @@
-//! Máquina de estados explícita do Fio.
+//! Máquina de estados explícita do desjanjador.
 //!
 //! Nunca usamos flags booleanas soltas (`connected`, `connecting`, ...): o
 //! estado é único, as transições são validadas e o estado aplicado na rede é
@@ -175,7 +175,7 @@ pub struct StateEvent {
 
 /// Retrato persistido do que foi aplicado na rede.
 ///
-/// Gravado em `%ProgramData%\Fio\state.toml`. Após qualquer encerramento
+/// Gravado em `%ProgramData%\desjanjador\state.toml`. Após qualquer encerramento
 /// inesperado, o serviço lê este arquivo: se `network_applied == true` e o
 /// processo anterior não terminou em `Disconnected`, a inicialização força
 /// `Recovering` antes de aceitar qualquer novo comando.

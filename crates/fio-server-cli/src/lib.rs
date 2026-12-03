@@ -1,6 +1,6 @@
 //! # fio-server-cli
 //!
-//! Lógica da CLI administrativa `fio-server`, a ferramenta que roda no **bare
+//! Lógica da CLI administrativa `desjanjador-server`, a ferramenta que roda no **bare
 //! metal Linux do dono** (produção) e também no Windows (testes/uso local).
 //!
 //! A crate é dividida em módulos de biblioteca (este arquivo) e um binário
@@ -61,7 +61,7 @@ pub const SERVER_SCHEMA: u32 = 1;
 pub const PEERS_SCHEMA: u32 = 1;
 
 /// Nome do binário (usado em mensagens de ajuda e nos arquivos gerados).
-pub const BIN_NAME: &str = "fio-server";
+pub const BIN_NAME: &str = "desjanjador-server";
 
 /// Nome da unit systemd principal criada pelo provisionamento.
 pub const WG_SYSTEMD_UNIT: &str = "fio-wg.service";
@@ -94,9 +94,9 @@ pub const DEFAULT_KEEPALIVE: u16 = 25;
 /// Diretório de configuração padrão do `--dir`.
 ///
 /// Em produção (`Linux`) é `/etc/fio`; no Windows (uso local/testes) é
-/// `%ProgramData%\Fio\server`. Sempre dá para sobrescrever com `--dir`.
+/// `%ProgramData%\desjanjador\server`. Sempre dá para sobrescrever com `--dir`.
 pub const DEFAULT_DIR: &str = if cfg!(windows) {
-    "C:\\ProgramData\\Fio\\server"
+    "C:\\ProgramData\\desjanjador\\server"
 } else {
     "/etc/fio"
 };

@@ -151,7 +151,11 @@ pub fn handle(
         },
         Request::UpdateApply => match lifecycle.apply_update() {
             Ok(status) => ResponseEnvelope::ok(id, Response::Update(Box::new(status))),
-            Err(err) => ResponseEnvelope::err(id, IpcError::from(err)),
+            Err(err) => {
+                // Telemetria de falha de atualização (opt-out em [telemetry]).
+                lifecycle.maybe_report_update_failure(err.code(), &err.to_string());
+                ResponseEnvelope::err(id, IpcError::from(err))
+            }
         },
         Request::GetConfig => {
             ResponseEnvelope::ok(id, Response::Config(Box::new(lifecycle.config_view())))
@@ -355,7 +359,7 @@ fn handle_hello(
         return ResponseEnvelope::err(
             id,
             IpcError::not_authorized(
-                "este usuário não está autorizado a controlar o Fio (importe o perfil como dono \
+                "este usuário não está autorizado a controlar o desjanjador (importe o perfil como dono \
                  ou execute como Administrador)",
             ),
         );

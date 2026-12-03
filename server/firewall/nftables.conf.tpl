@@ -1,9 +1,9 @@
 #!/usr/sbin/nft -f
 # =============================================================================
-# Fio — TEMPLATE do firewall (nftables) do bare metal
+# desjanjador — TEMPLATE do firewall (nftables) do bare metal
 # =============================================================================
 # Este arquivo NÃO é carregado pelo nft diretamente: os marcadores abaixo são
-# substituídos por `fio-server render`, que grava `nftables.conf` e `peers.nft`
+# substituídos por `desjanjador-server render`, que grava `nftables.conf` e `peers.nft`
 # ao lado do `server.toml`. O binário embute este template, então o `render`
 # funciona em qualquer diretório, sem precisar do repositório por perto.
 #
@@ -17,7 +17,7 @@
 #   PEER_COUNTERS  uma regra de contador nomeado por peer ativo
 #
 # Fluxo de uso (Debian/Ubuntu):
-#   fio-server render --dir /etc/fio           # gera nftables.conf + peers.nft
+#   desjanjador-server render --dir /etc/fio           # gera nftables.conf + peers.nft
 #   nft -f /etc/fio/nftables.conf              # aplica em tempo real
 #   systemctl restart fio-firewall.service     # ou deixe a unit aplicar
 #
@@ -48,7 +48,7 @@ table inet fio {
 	# IPs com permissão de usar o túnel. Fonte: peers.json (apenas ativos).
 	set peer_ips {
 		type ipv4_addr
-		comment "peers ativos do Fio (gerado por fio-server render)"
+		comment "peers ativos do desjanjador (gerado por desjanjador-server render)"
 		elements = { __PEERS__ }
 	}
 
@@ -188,7 +188,7 @@ __PEER_COUNTERS__
 
 	# =========================================================================
 	# Coleta de métricas (opcional): contadores por peer acima permitem
-	# `nft list counters table inet fio` e o `fio-server health` já lê o wg.
+	# `nft list counters table inet fio` e o `desjanjador-server health` já lê o wg.
 	# =========================================================================
 }
 
@@ -211,5 +211,5 @@ __PEER_COUNTERS__
 #   `table ip nat`/`inet filter`. Nossa tabela não as apaga, mas o
 #   `policy drop` do FORWARD pode bloquear containers que precisem de forward.
 #
-# * Depois de qualquer mudança em peers, rode `fio-server render` e
+# * Depois de qualquer mudança em peers, rode `desjanjador-server render` e
 #   `nft -f /etc/fio/nftables.conf` de novo; os contadores são recriados.

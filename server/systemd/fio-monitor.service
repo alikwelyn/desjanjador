@@ -1,6 +1,6 @@
 [Unit]
 # =============================================================================
-# Fio — coletor de métricas leve (sem node_exporter, sem Prometheus)
+# desjanjador — coletor de métricas leve (sem node_exporter, sem Prometheus)
 # =============================================================================
 # Instalado por `server/provisioning/install-server.sh` em
 # /etc/systemd/system/fio-monitor.service
@@ -14,7 +14,7 @@
 #   cat /var/lib/fio/metrics.json | jq .
 # =============================================================================
 
-Description=Fio monitor (métricas locais em /var/lib/fio/metrics.json)
+Description=desjanjador monitor (métricas locais em /var/lib/fio/metrics.json)
 Documentation=https://github.com/alikwelyn/desjanjador
 After=fio-wg.service
 

@@ -24,7 +24,7 @@ pub enum CliError {
     Usage(String),
 
     /// Peer pedido não existe no cadastro.
-    #[error("peer '{0}' não encontrado em peers.json (veja `fio-server peer list`)")]
+    #[error("peer '{0}' não encontrado em peers.json (veja `desjanjador-server peer list`)")]
     PeerNotFound(String),
 
     /// Já existe um peer ativo com o mesmo nome.
@@ -37,7 +37,7 @@ pub enum CliError {
 
     /// Diretório de configuração ausente ou incompleto.
     #[error(
-        "diretório de configuração inválido: {0}; rode `fio-server init --dir <caminho>` primeiro"
+        "diretório de configuração inválido: {0}; rode `desjanjador-server init --dir <caminho>` primeiro"
     )]
     MissingConfig(String),
 

@@ -85,10 +85,10 @@ mod tests {
 
     #[test]
     fn wide_roundtrip() {
-        let w = to_wide("Fio ção");
+        let w = to_wide("desjanjador ção");
         // SAFETY: `w` é um Vec<u16> válido e terminado por NUL.
         let back = unsafe { from_wide_ptr(w.as_ptr()) };
-        assert_eq!(back, "Fio ção");
+        assert_eq!(back, "desjanjador ção");
     }
 
     #[test]

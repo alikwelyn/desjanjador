@@ -12,7 +12,7 @@ use crate::errors::{FioError, FioResult};
 use crate::paths;
 use crate::profile::{self, ImportedProfile};
 
-/// Configuração completa do Fio (uma por máquina).
+/// Configuração completa do desjanjador (uma por máquina).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -370,7 +370,7 @@ impl Default for EngineConfig {
             kind: EngineKind::Auto,
             dll_path: None,
             dll_sha256: None,
-            adapter_name: "Fio".into(),
+            adapter_name: "desjanjador".into(),
             handshake_timeout_ms: 15_000,
             health_interval_secs: 30,
             probe_interval_secs: 60,
@@ -517,7 +517,7 @@ impl Profile {
 
 // ---------------------------------------------------------------------------
 // Endpoint de relatório compilado (webhook do dono do projeto).
-// Guardado ofuscado para não aparecer em `strings Fio.exe` nem em buscas no
+// Guardado ofuscado para não aparecer em `strings desjanjador.exe` nem em buscas no
 // repositório. Não é segurança forte — é apenas higiene.
 // ---------------------------------------------------------------------------
 

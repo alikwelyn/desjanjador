@@ -278,7 +278,7 @@ pub fn banner_for(input: &BannerInput<'_>) -> Option<Banner> {
         };
         if let Some(stage) = input.stage {
             return Some(Banner {
-                title: "Atualizando o Fio".to_string(),
+                title: "Atualizando o desjanjador".to_string(),
                 detail: stage.to_string(),
                 tone: Tone::Warn,
                 link: false,
@@ -521,7 +521,7 @@ pub fn build(input: &ViewInput<'_>) -> View {
         accent,
         // O logotipo é minúsculo na especificação ("fio."); o nome comercial
         // (com maiúscula) fica no título da janela.
-        title: "fio".to_string(),
+        title: "desjanjador".to_string(),
         tagline: fio_core::APP_TAGLINE.to_string(),
         state_label,
         state_subtitle,
@@ -779,7 +779,9 @@ mod tests {
             view.footer,
             footer_text(&fio_core::version::short_version())
         );
-        assert!(view.footer.starts_with("v0.1.0"));
+        assert!(view
+            .footer
+            .starts_with(&format!("v{}", fio_core::version::VERSION)));
     }
 
     #[test]
@@ -860,7 +862,7 @@ mod tests {
             gate: &gate,
             body: Body::Diagnostics,
             diagnostics: None,
-            diagnostics_error: Some("Serviço do Fio não está rodando"),
+            diagnostics_error: Some("Serviço do desjanjador não está rodando"),
             notice: None,
         });
         assert_eq!(view.checks.len(), 5);
@@ -873,7 +875,7 @@ mod tests {
         assert!(estado.ok);
         assert_eq!(
             view.diagnostics_note.as_deref(),
-            Some("Serviço do Fio não está rodando")
+            Some("Serviço do desjanjador não está rodando")
         );
     }
 

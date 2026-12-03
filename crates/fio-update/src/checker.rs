@@ -301,7 +301,7 @@ mod tests {
     fn manifest(version: &str, min_supported: &str) -> Manifest {
         Manifest {
             schema: 1,
-            product: "fio".into(),
+            product: "desjanjador".into(),
             version: version.to_string(),
             min_supported: min_supported.to_string(),
             channel: "stable".into(),
@@ -310,8 +310,8 @@ mod tests {
             release_url: Some("https://example.invalid/r".into()),
             mandatory: false,
             assets: vec![Asset {
-                name: "Fio-Setup-x64.exe".into(),
-                url: "https://example.invalid/Fio-Setup-x64.exe".into(),
+                name: "Desjanjador-Setup-x64.exe".into(),
+                url: "https://example.invalid/Desjanjador-Setup-x64.exe".into(),
                 sha256: "0".repeat(64),
                 size: 1024,
                 kind: AssetKind::Installer,
@@ -404,10 +404,16 @@ mod tests {
 
     #[test]
     fn nomes_de_arquivo_sao_saneados() {
-        assert_eq!(safe_file_name("a/b/Fio.exe").unwrap(), "Fio.exe");
+        assert_eq!(
+            safe_file_name("a/b/desjanjador.exe").unwrap(),
+            "desjanjador.exe"
+        );
         // Travessia é neutralizada, não propagada.
         assert_eq!(safe_file_name("..\\evil.exe").unwrap(), "evil.exe");
-        assert_eq!(safe_file_name("../../x/Fio.exe").unwrap(), "Fio.exe");
+        assert_eq!(
+            safe_file_name("../../x/desjanjador.exe").unwrap(),
+            "desjanjador.exe"
+        );
         assert!(safe_file_name("..").is_err());
         assert!(safe_file_name("C:evil.exe").is_err());
     }
@@ -437,7 +443,7 @@ mod tests {
         let out2 = dir.join("out2");
         let err = c.download_installer(&d2, &out2).unwrap_err();
         assert!(err.to_string().contains("SHA-256"), "{err}");
-        assert!(!out2.join("Fio-Setup-x64.exe").exists());
+        assert!(!out2.join("Desjanjador-Setup-x64.exe").exists());
         std::fs::remove_dir_all(&dir).ok();
     }
 }

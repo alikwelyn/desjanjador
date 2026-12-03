@@ -2,6 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.1.4] — 2026-12-03 · **beta**
+
+### Corrigido (segurança de dependência)
+
+- **RUSTSEC-2026-0620**: o `ed25519-dalek` 2.x arrastava `curve25519-dalek` 4.1.3 (bug
+  aritmético no backend AVX-512). Trocado por `ed25519-dalek` 3.0.0 → `curve25519-dalek`
+  5.1.0. O Security (cargo-deny/cargo-audit) volta a passar.
+- 1.1.3 fica superseded: publiquei antes desse ajuste; use a 1.1.4.
 ## [1.1.3] — 2026-12-03 · **beta**
 
 Resposta à revisão da tag 1.1.2: autenticidade real dos componentes, FlowRegistry O(1),

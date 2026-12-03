@@ -260,10 +260,11 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "fio-app"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "clap",
  "fio-core",
+ "fio-security",
  "fio-telemetry",
  "fio-update",
  "serde",
@@ -277,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "fio-core"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "semver",
  "serde",
@@ -289,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "fio-http"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "fio-core",
  "windows-sys 0.61.2",
@@ -297,7 +298,7 @@ dependencies = [
 
 [[package]]
 name = "fio-network"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "fio-core",
  "fio-security",
@@ -312,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "fio-security"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "fio-core",
  "serde",
@@ -327,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "fio-server-cli"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -347,7 +348,7 @@ dependencies = [
 
 [[package]]
 name = "fio-service"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "clap",
  "fio-core",
@@ -367,7 +368,7 @@ dependencies = [
 
 [[package]]
 name = "fio-telemetry"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "fio-core",
  "fio-http",
@@ -381,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "fio-tests"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "fio-core",
  "fio-http",
@@ -394,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "fio-update"
-version = "1.1.4"
+version = "1.2.0"
 dependencies = [
  "ed25519-dalek",
  "fio-core",

@@ -474,7 +474,10 @@ impl App {
             }
             Response::Accepted { message } => {
                 self.show_notice(&message);
-                if matches!(request, Request::Connect { .. } | Request::Disconnect) {
+                if matches!(
+                    request,
+                    Request::Connect { .. } | Request::Disconnect | Request::ActivateProfile { .. }
+                ) {
                     self.request_status();
                 }
                 true
@@ -801,6 +804,14 @@ impl App {
             MenuCommand::ImportProfile => {
                 self.show_window();
                 self.import_profile();
+            }
+            MenuCommand::ActivateProfile => {
+                self.show_window();
+                match crate::portable::clipboard_credential(self.hwnd) {
+                    Ok(Some(code)) => self.send(Request::ActivateProfile { code }),
+                    Ok(None) => {}
+                    Err(message) => self.show_notice(&message),
+                }
             }
             MenuCommand::Quit => self.quit(),
         }

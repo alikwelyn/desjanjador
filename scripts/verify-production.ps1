@@ -23,6 +23,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Profile,
     [string]$ServiceExe = "$env:ProgramFiles\desjanjador\desjanjador-service.exe",
     [string]$ControlIp = '1.1.1.1',
+    [string]$TunnelProbeIp = '',
     [string]$IperfHost = '',
     [switch]$SkipInstall,
     [bool]$ExpectTunnel = $true,
@@ -36,6 +37,8 @@ $ErrorActionPreference = 'Stop'
 $checks = New-Object System.Collections.ArrayList
 $metrics = [ordered]@{}
 $script:connected = $false
+$script:connectAttempted = $false
+$script:startedUi = $null
 $script:profileId = ''
 
 function Add-Check {
@@ -67,7 +70,10 @@ function Invoke-Pipe {
     param([string]$requestJson, [int]$timeoutMs = 5000)
     $pipe = $null
     try {
-        $pipe = New-Object System.IO.Pipes.NamedPipeClientStream('.', 'desjanjador-service-v1', [System.IO.Pipes.PipeDirection]::InOut)
+        $pipe = [System.IO.Pipes.NamedPipeClientStream]::new(
+            '.', 'desjanjador-service-v1',
+            [System.IO.Pipes.PipeDirection]::InOut,
+            [System.IO.Pipes.PipeOptions]::Asynchronous)
         $pipe.Connect($timeoutMs)
     } catch {
         if ($pipe) { $pipe.Dispose() }
@@ -77,6 +83,10 @@ function Invoke-Pipe {
         $writer = New-Object System.IO.StreamWriter($pipe)
         $writer.AutoFlush = $true
         $reader = New-Object System.IO.StreamReader($pipe)
+        $writer.WriteLine($helloJson)
+        $hello = $reader.ReadLineAsync()
+        if (-not $hello.Wait($timeoutMs) -or -not $hello.Result) { return $null }
+        if (($hello.Result | ConvertFrom-Json).res.ok.res -ne 'hello') { return $hello.Result }
         $writer.WriteLine($requestJson)
         # Timeout EFETIVO de leitura: ReadLine bloqueante ficaria pendurado se o
         # serviço travasse; ReadLineAsync + Wait limita de verdade.
@@ -88,9 +98,9 @@ function Invoke-Pipe {
 }
 
 $BuildInfo = @{ version = 'verify'; commit = 'verify'; target = 'x86_64'; profile = 'verify'; built_at = 'verify'; protocol = 1 }
+$helloJson = @{ id = 1; req = @{ req = 'hello'; build = $BuildInfo; pid = $PID } } | ConvertTo-Json -Depth 6 -Compress
 
 function Get-Status {
-    $null = Invoke-Pipe (@{ id = 1; req = @{ req = 'hello'; build = $BuildInfo; pid = $PID } } | ConvertTo-Json -Depth 6 -Compress) 3000
     $line = Invoke-Pipe (@{ id = 2; req = @{ req = 'status' } } | ConvertTo-Json -Compress) 3000
     if (-not $line) { return $null }
     $parsed = $line | ConvertFrom-Json
@@ -134,15 +144,12 @@ function Compare-Routes($before, $after) {
 
 function Get-RttStats([string]$target, [int]$count = 20) {
     try {
-        $replies = Test-Connection -ComputerName $target -Count $count -ErrorAction Stop
-        $times = @($replies | ForEach-Object {
-            if ($_.PSObject.Properties['Latency']) { [double]$_.Latency }
-            elseif ($_.PSObject.Properties['ResponseTime']) { [double]$_.ResponseTime }
-            elseif ($_.PSObject.Properties['Reply']) { [double]$_.Reply.RoundtripTime }
-            else { [double]$_.RoundtripTime }
-        })
-        if ($times.Count -eq 0) { return $null }
-        $sorted = $times | Sort-Object
+        $replies = @(Test-Connection -TargetName $target -Count $count -ErrorAction Stop)
+        $times = @($replies | Where-Object Status -eq 'Success' | ForEach-Object { [double]$_.Latency })
+        if ($times.Count -eq 0) {
+            return [ordered]@{ sent = $count; received = 0; loss_pct = 100; avg_ms = $null; p95_ms = $null; jitter_ms = $null }
+        }
+        $sorted = @($times | Sort-Object)
         $idx = [math]::Max(0, [math]::Ceiling(0.95 * $sorted.Count) - 1)
         $jitter = 0.0
         if ($times.Count -gt 1) {
@@ -186,9 +193,12 @@ function Test-TcpConnect([string]$address, [int]$port, [int]$timeoutMs = 3000) {
 
 function Restore-Network {
     # Chamado no finally: garante desconexão e restauração mesmo com exceção.
-    if (-not $script:connected) { return }
+    if (-not $script:connectAttempted) { return }
     Write-Host '... garantindo desconexão (finally)'
-    $null = Invoke-Pipe (@{ id = 90; req = @{ req = 'disconnect' } } | ConvertTo-Json -Compress) 20000
+    $line = Invoke-Pipe (@{ id = 90; req = @{ req = 'disconnect' } } | ConvertTo-Json -Compress) 20000
+    if (-not $line -or -not ($line | ConvertFrom-Json).res.ok) {
+        throw 'o serviço não confirmou a desconexão'
+    }
     Start-Sleep -Seconds 2
     $script:connected = $false
 }
@@ -201,7 +211,7 @@ function Write-Report {
         generated_at = (Get-Date).ToUniversalTime().ToString('o')
         # Sem PII: perfil e endpoint viram hash curto; identidade só com -IncludeIdentity.
         profile_token = (Get-Token $script:profileId)
-        endpoint_token = if ($metrics.endpoint_raw) { Get-Token $metrics.endpoint_raw } else { $null }
+        endpoint_token = if ($script:endpoint) { Get-Token $script:endpoint } else { $null }
         identity_included = [bool]$IncludeIdentity
         admin = (Test-Admin)
         os_build = (Get-CimInstance Win32_OperatingSystem).BuildNumber
@@ -226,7 +236,7 @@ function Write-Report {
     }
     if ($IncludeIdentity) {
         $report.profile_path = $Profile
-        $report.endpoint = $metrics.endpoint_raw
+        $report.endpoint = $script:endpoint
     }
     $dir = Split-Path $Out -Parent
     if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
@@ -311,7 +321,7 @@ try {
     }
     $profileText = Get-Content $Profile -Raw
     $endpoint = if ($profileText -match 'Endpoint\s*=\s*([^\r\n]+)') { $Matches[1].Trim() } else { '' }
-    $metrics.endpoint_raw = $endpoint
+    $script:endpoint = $endpoint
     $serverHost = if ($endpoint -match '^(.*):\d+$') { $Matches[1] } else { $endpoint }
     $script:profileId = [System.IO.Path]::GetFileNameWithoutExtension($Profile) -replace '[^A-Za-z0-9._-]', '-'
     if ($script:profileId.Length -gt 48) { $script:profileId = $script:profileId.Substring(0, 48) }
@@ -319,7 +329,7 @@ try {
 
     # Latência de referência ANTES (condições equivalentes).
     $metrics.rtt_before = Get-RttStats $ControlIp 20
-    Add-Check 'rtt_before' 'RTT de controle antes da conexão' $(@(if ($metrics.rtt_before) { 'passed' } else { 'skipped' })) $(if ($metrics.rtt_before) { "avg=$($metrics.rtt_before.avg_ms) ms p95=$($metrics.rtt_before.p95_ms) ms perda=$($metrics.rtt_before.loss_pct)%" } else { 'ICMP indisponível' }) $false
+    Add-Check 'rtt_before' 'RTT de controle antes da conexão' $(@(if ($metrics.rtt_before.received) { 'passed' } else { 'skipped' })) $(if ($metrics.rtt_before.received) { "avg=$($metrics.rtt_before.avg_ms) ms p95=$($metrics.rtt_before.p95_ms) ms perda=$($metrics.rtt_before.loss_pct)%" } else { 'ICMP indisponível' }) $false
     if ($serverHost) { $metrics.rtt_server_before = Get-RttStats $serverHost 10 }
 
     $before = Get-NetSnapshot
@@ -327,13 +337,15 @@ try {
     Add-Check 'routes_before' 'Rotas capturadas antes' $(@(if ($before.route_count -gt 0) { 'passed' } else { 'failed' })) "$($before.route_count) rotas (conjunto)"
 
     $imp = $null
-    $null = Invoke-Pipe (@{ id = 1; req = @{ req = 'hello'; build = $BuildInfo; pid = $PID } } | ConvertTo-Json -Depth 6 -Compress)
     $impLine = Invoke-Pipe (@{ id = 3; req = @{ req = 'import_profile'; text = $profileText; profile_id = $script:profileId } } | ConvertTo-Json -Depth 6 -Compress)
     if ($impLine) { $imp = $impLine | ConvertFrom-Json }
     if ($imp -and $imp.res.ok) { Add-Check 'import' 'Perfil importado (segredo no DPAPI)' 'passed' $imp.res.ok.message }
     elseif ($imp) { Add-Check 'import' 'Perfil importado (segredo no DPAPI)' 'failed' "$($imp.res.err.code)" }
     else { Add-Check 'import' 'Perfil importado (segredo no DPAPI)' 'failed' 'sem resposta do serviço' }
 
+    if (-not ($imp -and $imp.res.ok.res -eq 'accepted')) { throw 'a importação do perfil não foi confirmada' }
+    $connectStartedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $script:connectAttempted = $true
     $connectLine = Invoke-Pipe (@{ id = 4; req = @{ req = 'connect'; profile_id = $script:profileId } } | ConvertTo-Json -Compress) 30000
     $connected = $false
     if ($connectLine) {
@@ -347,10 +359,6 @@ try {
         Add-Check 'connected' 'Estado connected' $(@(if ($st) { 'passed' } else { 'failed' })) $(if ($st) { 'transição concluída' } else { 'não chegou a connected' })
 
         if ($st) {
-            $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-            $hs = [int64]($st.server.last_handshake_unix ?? 0)
-            $fresh = ($hs -gt 0) -and (($now - $hs) -le $HandshakeWindowSec)
-            Add-Check 'handshake' 'Handshake RECENTE (janela e posterior ao connect)' $(@(if ($fresh) { 'passed' } else { 'failed' })) "idade=$($now - $hs) s (janela $HandshakeWindowSec s)"
             Add-Check 'adapter' 'Adaptador criado e UP' $(@(if ($st.engine.adapter -and $st.engine.tunnel_up) { 'passed' } else { 'failed' })) "adapter=$($st.engine.adapter) up=$($st.engine.tunnel_up)"
             if ($st.dry_run) { Add-Check 'real_engine' 'Motor real (não simulado)' 'failed' 'serviço em dry-run: mock não valida produção' }
             else { Add-Check 'real_engine' 'Motor real (não simulado)' 'passed' "motor=$($st.engine.kind)" }
@@ -365,21 +373,42 @@ try {
             # Latência DURANTE (mesma janela/condições do antes).
             $metrics.rtt_during = Get-RttStats $ControlIp 20
             $delta = $null
-            if ($metrics.rtt_before -and $metrics.rtt_during) {
+            if ($metrics.rtt_before.received -and $metrics.rtt_during.received) {
                 $delta = [math]::Round($metrics.rtt_during.avg_ms - $metrics.rtt_before.avg_ms, 1)
             }
             $metrics.rtt_delta_ms = $delta
-            Add-Check 'rtt_during' 'RTT de controle durante o túnel' $(@(if ($metrics.rtt_during) { 'passed' } else { 'skipped' })) $(if ($metrics.rtt_during) { "avg=$($metrics.rtt_during.avg_ms) ms (Δ=$delta ms vs. antes)" } else { 'ICMP indisponível' }) $false
+            Add-Check 'rtt_during' 'RTT de controle durante o túnel' $(@(if ($metrics.rtt_during.received) { 'passed' } else { 'skipped' })) $(if ($metrics.rtt_during.received) { "avg=$($metrics.rtt_during.avg_ms) ms (Δ=$delta ms vs. antes)" } else { 'ICMP indisponível' }) $false
             Add-Check 'overhead_local' 'Overhead local ≤ 2 ms (Δ RTT controle)' $(@(if ($null -ne $delta) { if ([math]::Abs($delta) -le 2) { 'passed' } else { 'failed' } } else { 'not_run' })) $(if ($null -ne $delta) { "Δ=$delta ms" } else { 'sem medição de antes/durante' })
+
+            if ($TunnelProbeIp) {
+                $probeRoute = Find-NetRoute -RemoteIPAddress $TunnelProbeIp -ErrorAction SilentlyContinue |
+                    Where-Object { $_.CimClass.CimClassName -eq 'MSFT_NetRoute' } | Select-Object -First 1
+                $usesTunnel = $st.engine.adapter -and $probeRoute.InterfaceAlias -eq $st.engine.adapter
+                if ($usesTunnel) { $metrics.rtt_tunnel = Get-RttStats $TunnelProbeIp 20 }
+                $probePassed = $usesTunnel -and $metrics.rtt_tunnel.received -gt 0
+                $probeDetail = if ($probePassed) { "avg=$($metrics.rtt_tunnel.avg_ms) ms perda=$($metrics.rtt_tunnel.loss_pct)%" }
+                    elseif ($usesTunnel) { 'a rota usa o adaptador, mas o destino não respondeu a ICMP' }
+                    else { 'a rota para o destino de prova não usa o adaptador WireGuard' }
+                Add-Check 'tunnel_probe' 'RTT pelo adaptador WireGuard' $(if ($probePassed) { 'passed' } else { 'failed' }) $probeDetail
+            }
 
             # Tráfego BIDIRECIONAL: precisa haver envio e recebimento.
             Start-Sleep -Seconds 2
             $st2 = Get-Status
             if ($st2) {
+                $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+                $hs = [int64]($st2.server.last_handshake_unix ?? 0)
+                $fresh = ($hs -ge $connectStartedAt) -and (($now - $hs) -le $HandshakeWindowSec) -and ($hs -le $now)
+                $handshakeDetail = if ($hs) { "idade=$($now - $hs) s (janela $HandshakeWindowSec s)" }
+                    else { 'nenhum handshake reportado após as sondas' }
+                Add-Check 'handshake' 'Handshake RECENTE (janela e posterior ao connect)' $(if ($fresh) { 'passed' } else { 'failed' }) $handshakeDetail
                 $tx = [int64]$st2.engine.tx_bytes
                 $rx = [int64]$st2.engine.rx_bytes
                 Add-Check 'traffic_bidir' 'Tráfego bidirecional (TX>0 e RX>0)' $(@(if ($tx -gt 0 -and $rx -gt 0) { 'passed' } else { 'failed' })) "tx=$tx rx=$rx"
                 $metrics.traffic = [ordered]@{ tx = $tx; rx = $rx }
+            } else {
+                Add-Check 'handshake' 'Handshake RECENTE (janela e posterior ao connect)' 'not_run' 'serviço sem resposta'
+                Add-Check 'traffic_bidir' 'Tráfego bidirecional (TX>0 e RX>0)' 'not_run' 'serviço sem resposta'
             }
 
             # Isolamento: conjunto de rotas não pode mudar na rota padrão.
@@ -389,8 +418,19 @@ try {
             Add-Check 'isolation_dns' 'DNS preservado durante o túnel' $(@(if ($before.dns -eq $during.dns) { 'passed' } else { 'failed' })) $(if ($before.dns -eq $during.dns) { 'sem alteração' } else { 'DNS mudou' })
             Add-Check 'isolation_control' 'Tráfego de controle continua na interface original' $(@(if (Test-TcpConnect $ControlIp 443) { 'passed' } else { 'failed' })) 'TCP 443 para o IP de controle' $false
 
-            $metrics.app_ui = Get-ProcessBudget 'desjanjador'
-            $metrics.app_service = Get-ProcessBudget 'desjanjador-service'
+            try {
+                if (-not (Get-Process -Name 'desjanjador' -ErrorAction SilentlyContinue)) {
+                    $appExe = Join-Path $installDir 'desjanjador.exe'
+                    $script:startedUi = Start-Process -FilePath $appExe -WindowStyle Hidden -PassThru
+                }
+                $metrics.app_service = Get-ProcessBudget 'desjanjador-service'
+                $metrics.app_ui = Get-ProcessBudget 'desjanjador'
+            } finally {
+                if ($script:startedUi -and -not $script:startedUi.HasExited) {
+                    Stop-Process -InputObject $script:startedUi
+                    $script:startedUi.WaitForExit()
+                }
+            }
             if ($metrics.app_ui -and $metrics.app_service) {
                 $priv = $metrics.app_ui.private_mb + $metrics.app_service.private_mb
                 Add-Check 'memory' 'Memória privada agregada ≤ 15 MB' $(@(if ($priv -le 15) { 'passed' } else { 'failed' })) "ui=$($metrics.app_ui.private_mb) + serviço=$($metrics.app_service.private_mb) = $([math]::Round($priv,2)) MB"
@@ -430,6 +470,7 @@ finally {
             $diff = Compare-Routes $before.routes $after.routes
             Add-Check 'restore' 'Rede restaurada (conjunto de rotas e DNS)' $(@(if ($diff.identical -and $before.dns -eq $after.dns) { 'passed' } else { 'failed' })) "adicionadas=$($diff.added) removidas=$($diff.removed)"
             $metrics.routes_after = [ordered]@{ count = $after.route_count; dns_present = ($after.dns -ne '') }
+            $metrics.rtt_after = Get-RttStats $ControlIp 20
         } else {
             Add-Check 'restore' 'Rede restaurada (conjunto de rotas e DNS)' 'not_run' 'snapshot inicial indisponível'
         }

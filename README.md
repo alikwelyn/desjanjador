@@ -9,6 +9,8 @@
 
 **Autocontido:** o instalador já traz os executáveis **e** a `wireguard.dll` oficial (WireGuardNT), que instala o driver na primeira conexão — não é preciso baixar WireGuard GUI, cliente WireGuard, Node.js, Proton VPN ou qualquer componente extra. O zip portátil tem o mesmo conteúdo.
 
+O [portátil de arquivo único](docs/PORTABLE.md) inclui o serviço e a DLL e aceita ativação por código individual.
+
 
 **Nomenclatura:** o aplicativo, o serviço, o instalador e as pastas de dados usam
 `desjanjador`. Os crates internos do workspace mantêm o prefixo histórico `fio-*`

@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_debug_implementations)]
 
+pub mod activation;
 pub mod config;
 pub mod errors;
 pub mod events;

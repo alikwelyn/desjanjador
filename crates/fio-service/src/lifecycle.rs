@@ -1000,6 +1000,25 @@ impl Lifecycle {
     /// Importa um perfil WireGuard: grava o segredo e depois a configuração.
     pub fn import_profile(&self, text: &str, profile_id: &str) -> FioResult<String> {
         let imported = fio_core::profile::ImportedProfile::parse(text)?;
+        self.store_profile(&imported, profile_id, None)
+    }
+
+    pub fn activate_profile(&self, code: &str) -> FioResult<String> {
+        let activation = fio_core::activation::Activation::decode(code)?;
+        self.store_profile(
+            &activation.profile,
+            &activation.id,
+            Some(&activation.routes),
+        )?;
+        Ok(activation.id)
+    }
+
+    fn store_profile(
+        &self,
+        imported: &fio_core::profile::ImportedProfile,
+        profile_id: &str,
+        routes: Option<&[String]>,
+    ) -> FioResult<String> {
         if profile_id.trim().is_empty() || profile_id.len() > 64 {
             return Err(FioError::Config("id do perfil inválido".into()));
         }
@@ -1010,7 +1029,25 @@ impl Lifecycle {
             ));
         }
         let mut config = inner.config.clone();
-        let secret_ref = config.apply_imported(&imported, profile_id, now_unix());
+        let secret_ref = config.apply_imported(imported, profile_id, now_unix());
+        if let Some(routes) = routes {
+            config.routing.mode = RoutingMode::Selective;
+            config.routing.default_action = fio_core::config::RouteAction::Direct;
+            config.routing.rules = routes
+                .iter()
+                .enumerate()
+                .map(|(i, cidr)| fio_core::config::RouteRule {
+                    id: format!("ativacao-{}", i + 1),
+                    executable: None,
+                    path: None,
+                    cidr: Some(cidr.clone()),
+                    action: fio_core::config::RouteAction::Relay,
+                    priority: 10,
+                    enabled: true,
+                    note: String::new(),
+                })
+                .collect();
+        }
         config.validate()?;
 
         // Segredo primeiro: se a config for gravada e o segredo não existir,

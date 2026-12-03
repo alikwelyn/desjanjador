@@ -169,6 +169,15 @@ pub fn handle(
             ),
             Err(err) => ResponseEnvelope::err(id, IpcError::from(err)),
         },
+        Request::ActivateProfile { code } => match lifecycle.activate_profile(&code) {
+            Ok(_) => ResponseEnvelope::ok(
+                id,
+                Response::Accepted {
+                    message: "Perfil ativado. Você já pode conectar.".into(),
+                },
+            ),
+            Err(err) => ResponseEnvelope::err(id, IpcError::from(err)),
+        },
         Request::ImportProfile { text, profile_id } => {
             match lifecycle.import_profile(&text, &profile_id) {
                 Ok(secret_ref) => {

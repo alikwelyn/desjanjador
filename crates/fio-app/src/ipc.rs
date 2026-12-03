@@ -322,8 +322,15 @@ fn worker_loop<F>(
             continue;
         };
         if debug {
-            let line = RequestEnvelope::new(job.id, job.request.clone()).to_line();
-            eprintln!("[ipc] -> {}", fio_core::sanitize::clean(line.trim_end()));
+            if matches!(
+                job.request,
+                Request::ImportProfile { .. } | Request::ActivateProfile { .. }
+            ) {
+                eprintln!("[ipc] -> credencial de perfil omitida");
+            } else {
+                let line = RequestEnvelope::new(job.id, job.request.clone()).to_line();
+                eprintln!("[ipc] -> {}", fio_core::sanitize::clean(line.trim_end()));
+            }
         }
         match active.request(job.id, &job.request) {
             Ok(envelope) => {

@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 mod ipc;
 mod layout;
 mod paint;
+mod portable;
 mod preview;
 mod settings;
 mod theme;
@@ -87,6 +88,18 @@ struct Cli {
     /// Registra o tráfego JSON do Named Pipe em stderr.
     #[arg(long)]
     debug_ipc: bool,
+
+    /// Ativa o perfil com o código lido da entrada padrão.
+    #[arg(long)]
+    activate_stdin: bool,
+
+    /// Prepara os componentes incluídos no executável portátil.
+    #[arg(long, hide = true)]
+    prepare_portable: Option<String>,
+
+    /// Exibe as licenças do aplicativo e dos componentes redistribuídos.
+    #[arg(long)]
+    licenses: bool,
 }
 
 fn init_tracing(debug: bool) {
@@ -126,6 +139,21 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     init_tracing(cli.debug_ipc);
 
+    if cli.licenses {
+        portable::licenses();
+        return ExitCode::SUCCESS;
+    }
+    if let Some(owner) = &cli.prepare_portable {
+        return portable_result(portable::prepare(owner));
+    }
+    if cli.activate_stdin {
+        if portable::embedded() {
+            if let Err(error) = portable::ensure_service() {
+                return portable_result(Err(error));
+            }
+        }
+        return portable_result(portable::activate_stdin());
+    }
     if let Some(path) = cli.render_preview.clone() {
         return run_preview(&cli, &path);
     }
@@ -137,8 +165,31 @@ fn main() -> ExitCode {
         return run_report(&note, &cli.report_out, cli.webhook.as_deref());
     }
 
+    if portable::embedded() {
+        match portable::ensure_service() {
+            Ok(status) => {
+                if let Err(message) = portable::first_run(&status) {
+                    portable::notify(std::ptr::null_mut(), &message);
+                }
+            }
+            Err(message) => {
+                portable::notify(std::ptr::null_mut(), &message);
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     let code = window::run(cli.debug_ipc, false);
     ExitCode::from((code & 0xFF) as u8)
+}
+
+fn portable_result(result: Result<(), String>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("desjanjador: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_preview(cli: &Cli, path: &Path) -> ExitCode {

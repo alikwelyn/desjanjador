@@ -170,6 +170,11 @@ struct WireGuardAllowedIp {
     flags_: u32,
 }
 
+/// Layout de `SOCKADDR_INET`, com o alinhamento da união de IPv4 e IPv6.
+#[repr(C, align(4))]
+#[derive(Clone, Copy)]
+struct WireGuardEndpoint([u8; 28]);
+
 /// `WIREGUARD_PEER`.
 #[repr(C, align(8))]
 #[derive(Clone, Copy)]
@@ -179,8 +184,7 @@ struct WireGuardPeer {
     public_key: [u8; WG_KEY_LEN],
     preshared_key: [u8; WG_KEY_LEN],
     persistent_keepalive: u16,
-    /// `SOCKADDR_INET` tem 28 bytes (união de SOCKADDR_IN/SOCKADDR_IN6).
-    endpoint: [u8; 28],
+    endpoint: WireGuardEndpoint,
     tx_bytes: u64,
     rx_bytes: u64,
     last_handshake: u64,
@@ -300,7 +304,7 @@ fn build_configuration(spec: &EngineSpec) -> FioResult<Vec<u8>> {
         },
         preshared_key: [0u8; WG_KEY_LEN],
         persistent_keepalive: spec.peer.persistent_keepalive,
-        endpoint,
+        endpoint: WireGuardEndpoint(endpoint),
         tx_bytes: 0,
         rx_bytes: 0,
         last_handshake: 0,
@@ -1267,7 +1271,8 @@ mod tests {
         // interface = Flags(4)+ListenPort(2)+pad(0)+PrivateKey(32)+PublicKey(32)
         // + PeersCount(4) → 76, arredondado para 80 por ALIGNED(8).
         assert_eq!(std::mem::size_of::<WireGuardInterface>(), 80);
-        // peer = 4+4+32+32+2+28(SOCKADDR_INET)+8+8+8+4 → 130, padding para 136.
+        // Há dois bytes de padding entre PersistentKeepalive e SOCKADDR_INET.
+        assert_eq!(std::mem::offset_of!(WireGuardPeer, endpoint), 76);
         assert_eq!(std::mem::size_of::<WireGuardPeer>(), 136);
         // allowed ip = 16(união)+2+1+pad(1)+4 → 24.
         assert_eq!(std::mem::size_of::<WireGuardAllowedIp>(), 24);
@@ -1281,8 +1286,19 @@ mod tests {
             + std::mem::size_of::<WireGuardPeer>()
             + 2 * std::mem::size_of::<WireGuardAllowedIp>();
         assert_eq!(configuration.len(), expected);
-        // Flags do peer com keepalive + endpoint + replace allowed ips.
-        assert!(!configuration.is_empty());
+        let endpoint = std::mem::size_of::<WireGuardInterface>() + 76;
+        assert_eq!(
+            &configuration[endpoint..endpoint + 2],
+            &AF_INET_U16.to_ne_bytes()
+        );
+        assert_eq!(
+            &configuration[endpoint + 2..endpoint + 4],
+            &51820u16.to_be_bytes()
+        );
+        assert_eq!(
+            &configuration[endpoint + 4..endpoint + 8],
+            &[203, 0, 113, 10]
+        );
     }
 
     #[test]

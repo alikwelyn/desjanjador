@@ -40,6 +40,7 @@ pub enum MenuCommand {
     ToggleConnection,
     Diagnostics,
     ImportProfile,
+    ActivateProfile,
     Quit,
 }
 
@@ -51,6 +52,7 @@ impl MenuCommand {
             MenuCommand::Diagnostics => 3,
             MenuCommand::ImportProfile => 4,
             MenuCommand::Quit => 5,
+            MenuCommand::ActivateProfile => 6,
         }
     }
 
@@ -61,6 +63,7 @@ impl MenuCommand {
             3 => Some(MenuCommand::Diagnostics),
             4 => Some(MenuCommand::ImportProfile),
             5 => Some(MenuCommand::Quit),
+            6 => Some(MenuCommand::ActivateProfile),
             _ => None,
         }
     }
@@ -417,6 +420,13 @@ pub fn show_menu(hwnd: HWND, state: ConnectionState, blocking_update: bool) -> O
             MF_STRING,
             MenuCommand::Diagnostics.id(),
             diag.as_ptr(),
+        );
+        let activate = wide("Ativar com código…");
+        AppendMenuW(
+            menu,
+            MF_STRING,
+            MenuCommand::ActivateProfile.id(),
+            activate.as_ptr(),
         );
         let import = wide("Importar perfil…");
         AppendMenuW(

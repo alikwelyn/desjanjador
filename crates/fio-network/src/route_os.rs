@@ -6,8 +6,8 @@
 //! * Rotas: `GetIpForwardTable2` (leitura), `CreateIpForwardEntry2` (criação),
 //!   `DeleteIpForwardEntry2` (remoção) — a mesma API que `netsh interface ipv4
 //!   add route` usa. IPv4 e IPv6 (`AF_INET`/`AF_INET6`).
-//! * Interfaces: LUID via `ConvertInterfaceNameToLuidW`; nome a partir do LUID
-//!   com `ConvertInterfaceLuidToNameW`; MTU e tipo via `GetIfEntry2`
+//! * Interfaces: LUID via `ConvertInterfaceAliasToLuid`; alias a partir do LUID
+//!   com `ConvertInterfaceLuidToAlias`; MTU e tipo via `GetIfEntry2`
 //!   (`MIB_IF_ROW2.Mtu`/`TunnelType`).
 //! * MTU: `GetIpInterfaceEntry`/`SetIpInterfaceEntry` (`MIB_IPINTERFACE_ROW.
 //!   NlMtu`). O `WIREGUARD_INTERFACE` da DLL **não** tem campo de MTU — por
@@ -83,7 +83,7 @@ mod imp {
         ERROR_MORE_DATA, ERROR_NOT_FOUND, ERROR_OBJECT_ALREADY_EXISTS, ERROR_SUCCESS,
     };
     use windows_sys::Win32::NetworkManagement::IpHelper::{
-        ConvertInterfaceLuidToGuid, ConvertInterfaceLuidToNameW, ConvertInterfaceNameToLuidW,
+        ConvertInterfaceAliasToLuid, ConvertInterfaceLuidToAlias, ConvertInterfaceLuidToGuid,
         CreateIpForwardEntry2, DeleteIpForwardEntry2, FreeMibTable, GetIfEntry2,
         GetInterfaceDnsSettings, GetIpForwardTable2, GetIpInterfaceEntry, InitializeIpForwardEntry,
         SetInterfaceDnsSettings, SetIpInterfaceEntry, DNS_INTERFACE_SETTINGS,
@@ -211,7 +211,7 @@ mod imp {
         let mut buffer = [0u16; 257];
         // SAFETY: buffer dimensionado para MAX_ADAPTER_NAME (257 u16).
         let status =
-            unsafe { ConvertInterfaceLuidToNameW(&luid, buffer.as_mut_ptr(), buffer.len()) };
+            unsafe { ConvertInterfaceLuidToAlias(&luid, buffer.as_mut_ptr(), buffer.len()) };
         if status != ERROR_SUCCESS {
             return None;
         }
@@ -337,10 +337,10 @@ mod imp {
     }
 
     pub(super) fn luid_for(alias: &str) -> FioResult<Option<u64>> {
-        let name = wide(alias);
+        let alias = wide(alias);
         let mut luid = windows_sys::Win32::NetworkManagement::Ndis::NET_LUID_LH::default();
-        // SAFETY: `name` é NUL-terminated e `luid` é saída válida.
-        let status = unsafe { ConvertInterfaceNameToLuidW(name.as_ptr(), &mut luid) };
+        // SAFETY: `alias` é NUL-terminated e `luid` é saída válida.
+        let status = unsafe { ConvertInterfaceAliasToLuid(alias.as_ptr(), &mut luid) };
         if status != ERROR_SUCCESS {
             return Ok(None);
         }
@@ -593,13 +593,23 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn luid_da_loopback_existe() {
+    fn alias_da_interface_resolve_para_o_luid_da_rota() {
         let os = WindowsRouteOs::new();
-        // O alias da loopback é estável em pt-BR/en-US? Não: usamos as rotas
-        // para descobrir um LUID existente e conferir o roundtrip do nome.
         let routes = os.list_routes().expect("rotas");
-        let luid = routes[0].interface_luid;
-        let mtu = os.get_mtu(luid).expect("ler MTU");
+        let interfaces = os.list_interfaces().expect("interfaces");
+        let interface = interfaces
+            .iter()
+            .find(|interface| interface.if_index != 0)
+            .expect("interface existente");
+        assert_eq!(
+            os.luid_for(&interface.alias).expect("resolver alias"),
+            Some(interface.luid)
+        );
+        assert!(routes.iter().any(|route| {
+            route.interface_luid == interface.luid
+                && route.interface_alias.as_deref() == Some(interface.alias.as_str())
+        }));
+        let mtu = os.get_mtu(interface.luid).expect("ler MTU");
         assert!(mtu.is_some(), "deveria conseguir ler o MTU da interface");
     }
 }

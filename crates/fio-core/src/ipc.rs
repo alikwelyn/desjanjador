@@ -67,6 +67,9 @@ pub enum Request {
         text: String,
         profile_id: String,
     },
+    ActivateProfile {
+        code: String,
+    },
     /// Exporta o perfil atual como texto WireGuard, com a chave privada.
     /// Requer que o cliente seja o mesmo usuário que importou.
     ExportProfile,

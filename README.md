@@ -31,6 +31,7 @@ Tela única, sem abas e sem animação contínua. Renders gerados pelo próprio 
 | ![Diagnóstico](docs/screenshots/ui-diagnostics.png) | ![Bandeja](docs/screenshots/tray-icons.png) |
 
 Guia de teste completo (PDF): [docs/desjanjador-guia-de-teste.pdf](docs/desjanjador-guia-de-teste.pdf)
+Runbook de produção (instalação, monitoramento, backup, revogação): [docs/PRODUCTION.md](docs/PRODUCTION.md)
 
 ## O que é
 

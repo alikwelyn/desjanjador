@@ -2,6 +2,33 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versão segue SemVer.
 
+## [1.0.0] — 2026-12-03
+
+Primeira versão marcada como **pronta para produção** no escopo declarado (Windows + servidor
+próprio), com as pendências externas explicitamente documentadas.
+
+### Adicionado
+
+- **Recuperação automática no SCM**: o instalador configura `sc failure` (reinício em 5 s,
+  10 s e 30 s; reset em 24 h) e **início atrasado** (~2 min após o boot) para não competir
+  com a pilha de rede. Um crash do serviço não deixa mais o túnel desligado.
+- **`--healthcheck [--json]`**: health check externo com códigos de saída estáveis
+  (0 saudável, 1 precisa de ação, 2 inacessível), pronto para Task Scheduler/Zabbix/monitoração.
+- **`docs/PRODUCTION.md`**: runbook completo — instalação silenciosa, modos de roteamento,
+  monitoramento, atualização, backup/restauração de chaves, revogação, diagnóstico,
+  desinstalação, checklist e limites.
+- **`scripts/verify-production.ps1`**: validação end-to-end **elevada** (instala/sobe o
+  serviço, importa perfil, conecta no túnel real, mede TX/RX e RTT, desconecta, confere a
+  restauração de rotas, reinicia o serviço e roda o healthcheck), saindo com 0 só se tudo passar.
+
+### Notas de produção
+
+- O que ainda depende de você: **certificado Authenticode** do instalador (o passo de
+  assinatura já está no workflow) e **roteamento por aplicativo (WFP)**, que segue como
+  pesquisa — hoje o seletivo é por destino (`routing.mode`/`cidr`).
+- Rode `scripts/verify-production.ps1` como administrador na sua máquina antes de
+  distribuir para os amigos; ele grava `reports/verify-production.json` e manda o resumo
+  para o webhook do projeto.
 ## [0.2.2] — 2026-12-03
 
 ### Corrigido

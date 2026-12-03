@@ -170,10 +170,12 @@ mod imp {
     use windows_sys::Win32::System::Services::{
         ChangeServiceConfig2W, CloseServiceHandle, ControlService, CreateServiceW, DeleteService,
         OpenSCManagerW, OpenServiceW, RegisterServiceCtrlHandlerExW, SetServiceStatus,
-        StartServiceCtrlDispatcherW, SERVICE_ACCEPT_POWEREVENT, SERVICE_ACCEPT_SHUTDOWN,
-        SERVICE_ACCEPT_STOP, SERVICE_AUTO_START, SERVICE_CONFIG_DESCRIPTION,
-        SERVICE_CONTROL_POWEREVENT, SERVICE_CONTROL_SHUTDOWN, SERVICE_CONTROL_STOP,
-        SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL, SERVICE_RUNNING, SERVICE_START_PENDING,
+        StartServiceCtrlDispatcherW, SC_ACTION, SC_ACTION_RESTART, SERVICE_ACCEPT_POWEREVENT,
+        SERVICE_ACCEPT_SHUTDOWN, SERVICE_ACCEPT_STOP, SERVICE_AUTO_START,
+        SERVICE_CONFIG_DELAYED_AUTO_START_INFO, SERVICE_CONFIG_DESCRIPTION,
+        SERVICE_CONFIG_FAILURE_ACTIONS, SERVICE_CONTROL_POWEREVENT, SERVICE_CONTROL_SHUTDOWN,
+        SERVICE_CONTROL_STOP, SERVICE_DELAYED_AUTO_START_INFO, SERVICE_DESCRIPTIONW,
+        SERVICE_ERROR_NORMAL, SERVICE_FAILURE_ACTIONSW, SERVICE_RUNNING, SERVICE_START_PENDING,
         SERVICE_STATUS, SERVICE_STATUS_HANDLE, SERVICE_STOPPED, SERVICE_STOP_PENDING,
         SERVICE_TABLE_ENTRYW, SERVICE_WIN32_OWN_PROCESS,
     };
@@ -272,13 +274,66 @@ mod imp {
             )
         };
 
+        if changed == 0 {
+            eprintln!("aviso: serviço registrado, mas a descrição não pôde ser aplicada");
+        }
+
+        // Recuperação automática: se o processo do serviço cair, o SCM reinicia
+        // em 5 s, depois 10 s, depois 30 s e zera o contador após 1 dia. Sem
+        // isso um crash deixa o túnel desligado até alguém perceber.
+        let mut actions = [
+            SC_ACTION {
+                Type: SC_ACTION_RESTART,
+                Delay: 5_000,
+            },
+            SC_ACTION {
+                Type: SC_ACTION_RESTART,
+                Delay: 10_000,
+            },
+            SC_ACTION {
+                Type: SC_ACTION_RESTART,
+                Delay: 30_000,
+            },
+        ];
+        let mut failure = SERVICE_FAILURE_ACTIONSW {
+            dwResetPeriod: 24 * 60 * 60,
+            lpRebootMsg: std::ptr::null_mut(),
+            lpCommand: std::ptr::null_mut(),
+            cActions: actions.len() as u32,
+            lpsaActions: actions.as_mut_ptr(),
+        };
+        // SAFETY: `failure` aponta para `actions`, vivo durante a chamada.
+        let failure_ok = unsafe {
+            ChangeServiceConfig2W(
+                service,
+                SERVICE_CONFIG_FAILURE_ACTIONS,
+                (&mut failure as *mut SERVICE_FAILURE_ACTIONSW).cast::<core::ffi::c_void>(),
+            )
+        };
+
+        // Start atrasado (~2 min): evita corrida com a pilha de rede no boot.
+        let mut delayed = SERVICE_DELAYED_AUTO_START_INFO {
+            fDelayedAutostart: 1,
+        };
+        // SAFETY: struct local válida durante a chamada.
+        let delayed_ok = unsafe {
+            ChangeServiceConfig2W(
+                service,
+                SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
+                (&mut delayed as *mut SERVICE_DELAYED_AUTO_START_INFO).cast::<core::ffi::c_void>(),
+            )
+        };
+
         // SAFETY: handles válidos e não reutilizados.
         unsafe {
             CloseServiceHandle(service);
             CloseServiceHandle(manager);
         }
-        if changed == 0 {
-            eprintln!("aviso: serviço registrado, mas a descrição não pôde ser aplicada");
+        if failure_ok == 0 {
+            eprintln!("aviso: recuperação automática do serviço não pôde ser configurada");
+        }
+        if delayed_ok == 0 {
+            eprintln!("aviso: início atrasado do serviço não pôde ser configurado");
         }
         Ok(())
     }

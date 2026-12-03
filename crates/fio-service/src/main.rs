@@ -94,6 +94,15 @@ struct Cli {
     /// Nível de log: trace, debug, info, warn, error.
     #[arg(long, value_name = "LEVEL")]
     log_level: Option<String>,
+
+    /// Consulta o serviço em execução e sai com 0 (ok), 1 (precisa de ação) ou
+    /// 2 (serviço inacessível). Feito para monitoramento/health check externo.
+    #[arg(long)]
+    healthcheck: bool,
+
+    /// Com --healthcheck, imprime o StatusReport completo em JSON.
+    #[arg(long)]
+    json: bool,
 }
 
 fn main() -> ExitCode {
@@ -109,6 +118,9 @@ fn main() -> ExitCode {
 
     if cli.selftest {
         return run_selftest();
+    }
+    if cli.healthcheck {
+        return run_healthcheck(cli.json);
     }
     if cli.install_service {
         return run_install();
@@ -214,6 +226,94 @@ fn init_logging(level: &str, to_console: bool) {
 // ---------------------------------------------------------------------------
 // Modos
 // ---------------------------------------------------------------------------
+
+/// Health check externo (Task Scheduler, Zabbix, Prometheus textfile, etc.).
+///
+/// Códigos de saída: 0 = serviço saudável, 1 = responde mas precisa de ação
+/// (estado Error ou atualização obrigatória), 2 = serviço inacessível.
+fn run_healthcheck(json: bool) -> ExitCode {
+    use fio_core::ipc::{IpcResult, Request, Response};
+
+    let mut client =
+        match crate::ipc_client::IpcClient::connect_path_with_timeout(fio_core::PIPE_NAME, 2_000) {
+            Ok(client) => client,
+            Err(err) => {
+                let detail = fio_core::sanitize::clean(&err.to_string());
+                if json {
+                    println!(
+                        "{{\"ok\":false,\"exit\":2,\"error\":\"{}\"}}",
+                        detail.replace('"', "'")
+                    );
+                } else {
+                    eprintln!("desjanjador-service: inacessível ({detail})");
+                }
+                return ExitCode::from(2);
+            }
+        };
+
+    if let Err(err) = client.hello() {
+        if json {
+            println!(
+                "{{\"ok\":false,\"exit\":2,\"error\":\"hello falhou: {}\"}}",
+                fio_core::sanitize::clean(&err.to_string()).replace('"', "'")
+            );
+        }
+        return ExitCode::from(2);
+    }
+
+    let status = match client.call(Request::Status) {
+        Ok(envelope) => match envelope.res {
+            IpcResult::Ok(Response::Status(status)) => *status,
+            IpcResult::Ok(other) => {
+                eprintln!("desjanjador-service: resposta inesperada ({other:?})");
+                return ExitCode::from(2);
+            }
+            IpcResult::Err(err) => {
+                eprintln!(
+                    "desjanjador-service: erro do serviço ({}: {})",
+                    err.code, err.message
+                );
+                return ExitCode::from(1);
+            }
+        },
+        Err(err) => {
+            eprintln!(
+                "desjanjador-service: falha ao consultar status ({})",
+                fio_core::sanitize::clean(&err.to_string())
+            );
+            return ExitCode::from(2);
+        }
+    };
+
+    let code = match status.state {
+        fio_core::state::ConnectionState::Error
+        | fio_core::state::ConnectionState::UpdateRequired => 1,
+        _ => 0,
+    };
+
+    if json {
+        match serde_json::to_string_pretty(&status) {
+            Ok(text) => println!("{text}"),
+            Err(_) => println!("{{\"ok\":{},\"exit\":{}}}", code == 0, code),
+        }
+    } else {
+        println!(
+            "ok={} state={} reason=\"{}\" relay_active={} rtt_ms={} update_required={}",
+            code == 0,
+            status.state.code(),
+            fio_core::sanitize::truncate(&status.state_reason, 80),
+            status.relay_active,
+            status
+                .server
+                .rtt_ms
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "null".into()),
+            status.update.required
+        );
+    }
+
+    ExitCode::from(u8::try_from(code).unwrap_or(2))
+}
 
 fn run_selftest() -> ExitCode {
     match selftest::run(None) {
